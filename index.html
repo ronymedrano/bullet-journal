@@ -83,7 +83,8 @@
 
       <!-- COLECCIONES -->
       <div>
-        <div class="px-3 mb-2 flex items-center justify-between">
+        <div ondragover="handleColRootDragOver(event)" ondragleave="handleColRootDragLeave(event)" ondrop="handleColRootDrop(event)"
+          class="px-3 mb-2 flex items-center justify-between rounded-lg transition">
           <span class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Colecciones</span>
           <button onclick="openCollectionModal()" title="Nueva colección" class="w-6 h-6 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-800 transition text-base leading-none">+</button>
         </div>
@@ -857,6 +858,10 @@
     let desktopSidebarCollapsed = false;
     let slashMenuItems = [];
     let slashMenuSelectedIndex = 0;
+    let draggedEntryId = null;
+    let dragEntryPosition = null;
+    let draggedColId = null;
+    let dragColPosition = null;
 
     function navigate(view, param = null) {
       currentView = view;
@@ -1103,9 +1108,18 @@
           const subHtml = col.collapsed ? '' : renderColBranch(col.id, depth + 1);
           return `
             <div style="padding-left:${depth * 12}px">
-              <div class="group flex items-center justify-between px-3 py-2 rounded-xl text-sm transition cursor-pointer ${isSel ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
+              <div draggable="true"
+                ondragstart="handleColDragStart(event, '${col.id}')"
+                ondragover="handleColDragOver(event, '${col.id}')"
+                ondragleave="handleColDragLeave(event)"
+                ondrop="handleColDrop(event, '${col.id}')"
+                ondragend="handleColDragEnd()"
+                class="group flex items-center justify-between px-3 py-2 rounded-xl text-sm transition cursor-pointer ${isSel ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
                 onclick="navigate('collection', '${col.id}')">
-                <span class="truncate">${escapeHtml(col.name)}</span>
+                <span class="flex items-center gap-1.5 min-w-0">
+                  <span class="opacity-0 group-hover:opacity-100 text-[10px] text-neutral-600 cursor-grab shrink-0">⋮⋮</span>
+                  <span class="truncate">${escapeHtml(col.name)}</span>
+                </span>
                 <div class="flex items-center gap-1.5">
                   <button onclick="event.stopPropagation(); openCollectionModal('${col.id}')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1">✎</button>
                   <span class="text-xs text-neutral-500">${count}</span>
@@ -1210,10 +1224,10 @@
             <input id="quickComposerInput" type="text"
               oninput="handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
               onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
-              onpaste="handleComposerPaste(event)"
+              onpaste="handleComposerPaste(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               placeholder="Escribe aquí, usa /comando, @colección o pega imagen..."
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none">
-            <button type="button" onclick="triggerImageUpload('composer')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
+            <button type="button" onclick="triggerImageUpload('composer', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
             </button>
             <button type="button" onclick="toggleComposerUrgent()" title="Urgente"
@@ -1414,7 +1428,7 @@
         id: uid('ent'),
         type: composerBulletType,
         status: 'open',
-        text: text || 'Imagen adjunta',
+        text: text || '',
         date: defaultDate || null,
         collectionId: resolvedColId,
         collectionIds: resolvedColId ? [resolvedColId] : [],
@@ -1431,6 +1445,30 @@
         const nextInput = document.getElementById('quickComposerInput');
         if (nextInput) nextInput.focus();
       }, 10);
+    }
+
+    function insertImageEntryDirectly(dataUrl, defaultDate = null, defaultColId = null) {
+      if (!dataUrl) return;
+      const resolvedColId = composerCollectionId || defaultColId || (currentView === 'collection' ? activeCollectionId : null);
+      const resolvedDate = defaultDate || (currentView === 'scale' && currentScale === 'day' ? currentDate : null);
+      state.entries.push({
+        id: uid('ent'),
+        type: 'note',
+        status: 'open',
+        text: '',
+        date: resolvedDate,
+        collectionId: resolvedColId,
+        collectionIds: resolvedColId ? [resolvedColId] : [],
+        urgent: composerUrgent,
+        image: dataUrl,
+        parentId: null,
+        createdAt: Date.now()
+      });
+      composerUrgent = false;
+      composerPendingImage = null;
+      saveState();
+      renderAll();
+      showToast('Imagen añadida');
     }
 
     function createNewPageEntry(defaultDate, defaultColId, customTitle = '') {
@@ -1463,18 +1501,29 @@
         const d = parseIsoDate(e.date);
         return `${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)}`;
       })() : '';
+      const cleanText = (e.text === 'Imagen adjunta' && e.image) ? '' : (e.text || '');
       return `
-        <div class="group rounded-xl transition hover:bg-[#191919] px-2.5 py-2" style="margin-left:${depth * 18}px">
-          <div class="flex items-start gap-2.5">
+        <div draggable="true"
+          ondragstart="handleEntryDragStart(event, '${e.id}')"
+          ondragover="handleEntryDragOver(event, '${e.id}')"
+          ondragleave="handleEntryDragLeave(event)"
+          ondrop="handleEntryDrop(event, '${e.id}')"
+          ondragend="handleEntryDragEnd()"
+          class="group rounded-xl transition hover:bg-[#191919] px-2 py-2 ${depth > 0 ? 'nested-guide pl-3' : ''}"
+          style="margin-left:${depth * 18}px">
+          <div class="flex items-start gap-2">
+            <span title="Arrastrar para reordenar o anidar" class="opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
             <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : 'text-neutral-300'} hover:bg-neutral-800">
               ${getBulletSymbol(e)}
             </button>
             <div class="flex-1 min-w-0">
               ${e.type === 'page'
                 ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
-                : `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(e.text)}</div>`
+                : (cleanText || !e.image
+                    ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                    : '')
               }
-              ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="mt-2 max-h-40 rounded-xl cursor-zoom-in">` : ''}
+              ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 rounded-xl cursor-zoom-in">` : ''}
               ${(showMeta && (cols.length || dateLabel)) || e.urgent ? `
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                   ${showMeta ? cols.map(c => `<button onclick="navigate('collection', '${c.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(c.name)}</button>`).join('') : ''}
@@ -1484,6 +1533,7 @@
               ` : ''}
             </div>
             <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
+              ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
               <button onclick="migrateEntryToTomorrow('${e.id}')" title="Migrar a mañana (›)" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">›</button>
               <button onclick="deleteEntry('${e.id}')" title="Mover a papelera" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
@@ -1492,6 +1542,214 @@
           ${children.map(ch => renderEntryRow(ch, depth + 1)).join('')}
         </div>
       `;
+    }
+
+    /* ==========================================================================
+       DRAG & DROP DE ENTRADAS (REORDENAR Y ANIDAR DENTRO DE OTRA)
+       ========================================================================== */
+    function isEntryDescendant(potentialChildId, ancestorId) {
+      let cur = state.entries.find(x => x.id === potentialChildId);
+      while (cur && cur.parentId) {
+        if (cur.parentId === ancestorId) return true;
+        cur = state.entries.find(x => x.id === cur.parentId);
+      }
+      return false;
+    }
+
+    function handleEntryDragStart(event, id) {
+      event.stopPropagation();
+      draggedEntryId = id;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', id);
+      }
+    }
+
+    function handleEntryDragOver(event, targetId) {
+      if (!draggedEntryId || draggedEntryId === targetId || isEntryDescendant(targetId, draggedEntryId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const el = event.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const ratio = (event.clientY - rect.top) / Math.max(rect.height, 1);
+      el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      if (ratio < 0.28) {
+        dragEntryPosition = 'before';
+        el.classList.add('drag-drop-before');
+      } else if (ratio > 0.72) {
+        dragEntryPosition = 'after';
+        el.classList.add('drag-drop-after');
+      } else {
+        dragEntryPosition = 'inside';
+        el.classList.add('drag-drop-inside');
+      }
+    }
+
+    function handleEntryDragLeave(event) {
+      event.currentTarget.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+    }
+
+    function handleEntryDrop(event, targetId) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      if (!draggedEntryId || draggedEntryId === targetId || isEntryDescendant(targetId, draggedEntryId)) return;
+
+      const draggedIdx = state.entries.findIndex(x => x.id === draggedEntryId);
+      const target = state.entries.find(x => x.id === targetId);
+      if (draggedIdx === -1 || !target) return;
+
+      const [dragged] = state.entries.splice(draggedIdx, 1);
+      if (dragEntryPosition === 'inside') {
+        dragged.parentId = target.id;
+        state.entries.push(dragged);
+      } else {
+        dragged.parentId = target.parentId || null;
+        const newTargetIdx = state.entries.findIndex(x => x.id === targetId);
+        const insertIdx = dragEntryPosition === 'before' ? newTargetIdx : newTargetIdx + 1;
+        state.entries.splice(insertIdx, 0, dragged);
+      }
+
+      draggedEntryId = null;
+      dragEntryPosition = null;
+      saveState();
+      renderAll();
+    }
+
+    function handleEntryDragEnd() {
+      draggedEntryId = null;
+      dragEntryPosition = null;
+      document.querySelectorAll('.drag-drop-before, .drag-drop-after, .drag-drop-inside').forEach(el => {
+        el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      });
+    }
+
+    function indentEntry(id) {
+      const idx = state.entries.findIndex(x => x.id === id);
+      if (idx <= 0) return;
+      const cur = state.entries[idx];
+      for (let i = idx - 1; i >= 0; i--) {
+        const cand = state.entries[i];
+        if (!cand.deleted && (cand.parentId || null) === (cur.parentId || null) && cand.date === cur.date && cand.collectionId === cur.collectionId) {
+          cur.parentId = cand.id;
+          saveState();
+          renderAll();
+          return;
+        }
+      }
+    }
+
+    function outdentEntry(id) {
+      const cur = state.entries.find(x => x.id === id);
+      if (!cur || !cur.parentId) return;
+      const parent = state.entries.find(x => x.id === cur.parentId);
+      cur.parentId = parent ? (parent.parentId || null) : null;
+      saveState();
+      renderAll();
+    }
+
+    /* ==========================================================================
+       DRAG & DROP DE COLECCIONES (REORDENAR Y ANIDAR CARPETAS)
+       ========================================================================== */
+    function isColDescendant(potentialChildId, ancestorId) {
+      let cur = state.collections.find(c => c.id === potentialChildId);
+      while (cur && cur.parentId) {
+        if (cur.parentId === ancestorId) return true;
+        cur = state.collections.find(c => c.id === cur.parentId);
+      }
+      return false;
+    }
+
+    function handleColDragStart(event, colId) {
+      event.stopPropagation();
+      draggedColId = colId;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', colId);
+      }
+    }
+
+    function handleColDragOver(event, targetColId) {
+      if (!draggedColId || draggedColId === targetColId || isColDescendant(targetColId, draggedColId)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const el = event.currentTarget;
+      const rect = el.getBoundingClientRect();
+      const ratio = (event.clientY - rect.top) / Math.max(rect.height, 1);
+      el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      if (ratio < 0.28) {
+        dragColPosition = 'before';
+        el.classList.add('drag-drop-before');
+      } else if (ratio > 0.72) {
+        dragColPosition = 'after';
+        el.classList.add('drag-drop-after');
+      } else {
+        dragColPosition = 'inside';
+        el.classList.add('drag-drop-inside');
+      }
+    }
+
+    function handleColDragLeave(event) {
+      event.currentTarget.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+    }
+
+    function handleColDrop(event, targetColId) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      if (!draggedColId || draggedColId === targetColId || isColDescendant(targetColId, draggedColId)) return;
+
+      const draggedIdx = state.collections.findIndex(c => c.id === draggedColId);
+      const target = state.collections.find(c => c.id === targetColId);
+      if (draggedIdx === -1 || !target) return;
+
+      const [dragged] = state.collections.splice(draggedIdx, 1);
+      if (dragColPosition === 'inside') {
+        dragged.parentId = target.id;
+        target.collapsed = false;
+        state.collections.push(dragged);
+      } else {
+        dragged.parentId = target.parentId || null;
+        const newTargetIdx = state.collections.findIndex(c => c.id === targetColId);
+        const insertIdx = dragColPosition === 'before' ? newTargetIdx : newTargetIdx + 1;
+        state.collections.splice(insertIdx, 0, dragged);
+      }
+
+      draggedColId = null;
+      dragColPosition = null;
+      saveState();
+      renderAll();
+    }
+
+    function handleColRootDragOver(event) {
+      if (!draggedColId) return;
+      event.preventDefault();
+      event.currentTarget.classList.add('drag-drop-inside');
+    }
+
+    function handleColRootDragLeave(event) {
+      event.currentTarget.classList.remove('drag-drop-inside');
+    }
+
+    function handleColRootDrop(event) {
+      event.preventDefault();
+      event.currentTarget.classList.remove('drag-drop-inside');
+      if (!draggedColId) return;
+      const dragged = state.collections.find(c => c.id === draggedColId);
+      if (dragged) {
+        dragged.parentId = null;
+        saveState();
+        renderAll();
+      }
+      draggedColId = null;
+    }
+
+    function handleColDragEnd() {
+      draggedColId = null;
+      dragColPosition = null;
+      document.querySelectorAll('.drag-drop-before, .drag-drop-after, .drag-drop-inside').forEach(el => {
+        el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
+      });
     }
 
     function cycleEntryStatus(id) {
@@ -1907,8 +2165,8 @@
       document.getElementById('calModalGrid').innerHTML = html;
     }
 
-    function triggerImageUpload(mode, entryId = null) {
-      pendingUploadTarget = { mode, entryId };
+    function triggerImageUpload(mode, entryId = null, defaultDate = null, defaultColId = null) {
+      pendingUploadTarget = { mode, entryId, defaultDate, defaultColId };
       document.getElementById('hiddenImageInput').click();
     }
 
@@ -1917,25 +2175,25 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        composerPendingImage = reader.result;
-        renderMainBody();
+        insertImageEntryDirectly(reader.result, pendingUploadTarget.defaultDate || null, pendingUploadTarget.defaultColId || null);
       };
       reader.readAsDataURL(file);
       event.target.value = '';
     }
 
-    function handleComposerPaste(event) {
+    function handleComposerPaste(event, defaultDate = null, defaultColId = null) {
       const items = event.clipboardData && event.clipboardData.items;
       if (!items) return;
       for (const item of items) {
         if (item.type.startsWith('image/')) {
+          event.preventDefault();
           const file = item.getAsFile();
           const reader = new FileReader();
           reader.onload = () => {
-            composerPendingImage = reader.result;
-            renderMainBody();
+            insertImageEntryDirectly(reader.result, defaultDate || null, defaultColId || null);
           };
           reader.readAsDataURL(file);
+          return;
         }
       }
     }
