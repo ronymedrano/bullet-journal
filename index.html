@@ -444,28 +444,18 @@
        ========================================================================== */
     const DRIVE_CFG_KEY = 'bujo_gdrive_cfg_v1';
     const DRIVE_DB_FILENAME = 'bulletjournal_db.json';
-    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly';
-    const DEFAULT_DRIVE_CLIENT_ID = '903227786716-r7d8e9f0g1h2i3j4k5l6m7n8o9p0q1r2.apps.googleusercontent.com';
-    const DEFAULT_DRIVE_API_KEY = '';
-
-    let driveCfg = loadDriveConfig();
-    let driveRuntime = {
-      tokenClient: null,
-      accessToken: null,
-      tokenExpiresAt: 0,
-      pickerLoaded: false,
-      syncing: false,
-      syncTimer: null,
-      lastSyncStr: ''
-    };
-
+    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+    const DEFAULT_DRIVE_CLIENT_ID = '804526538125-ojksf14ahmmqcv5077g6hgmdvenbi07n.apps.googleusercontent.com';
+    const DEFAULT_DRIVE_API_KEY = 'AIzaSyCYLYooI9Fp2itBnG7wQwZMbyhRofJx4Fs';
+// ... existing code ... -->
     function loadDriveConfig() {
       try {
         const raw = localStorage.getItem(DRIVE_CFG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const isPlaceholder = parsed.clientId && parsed.clientId.startsWith('903227786716-r7d8');
           return {
-            clientId: parsed.clientId || DEFAULT_DRIVE_CLIENT_ID,
+            clientId: (!isPlaceholder && parsed.clientId) ? parsed.clientId : DEFAULT_DRIVE_CLIENT_ID,
             apiKey: parsed.apiKey || DEFAULT_DRIVE_API_KEY,
             folderId: parsed.folderId || '',
             folderName: parsed.folderName || '',
@@ -476,421 +466,342 @@
       return { clientId: DEFAULT_DRIVE_CLIENT_ID, apiKey: DEFAULT_DRIVE_API_KEY, folderId: '', folderName: '', fileId: '' };
     }
 
+    let driveConfig = loadDriveConfig();
+    let driveAccessToken = '';
+    let driveTokenClient = null;
+    let driveSyncTimer = null;
+    let driveLastSyncLabel = '—';
+
     function saveDriveConfig() {
       try {
-        localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveCfg));
+        localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveConfig));
       } catch (e) {}
-      updateDriveStatusUI();
+      updateDriveUiStatus();
     }
 
-    function updateDriveStatusUI() {
+    function updateDriveUiStatus(customState) {
       const dot = document.getElementById('driveStatusDot');
       const label = document.getElementById('driveStatusLabel');
       const badge = document.getElementById('driveFolderBadge');
       const mStatus = document.getElementById('driveModalStatusText');
       const mFolder = document.getElementById('driveModalFolderText');
       const mSync = document.getElementById('driveModalLastSyncText');
+      if (!dot) return;
 
-      const hasToken = driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt;
-      let statusText = 'Sin conectar';
-      let dotClass = 'bg-neutral-600';
-      let badgeText = 'Conectar';
-
-      if (driveRuntime.syncing) {
-        statusText = 'Sincronizando...';
-        dotClass = 'bg-amber-400';
-        badgeText = 'Sincronizando';
-      } else if (hasToken && driveCfg.folderId) {
-        statusText = 'Conectado y sincronizado';
-        dotClass = 'bg-emerald-400';
-        badgeText = driveCfg.folderName || 'Carpeta lista';
-      } else if (hasToken) {
-        statusText = 'Conectado (elige carpeta)';
-        dotClass = 'bg-sky-400';
-        badgeText = 'Elegir carpeta';
-      } else if (driveCfg.clientId && driveCfg.folderId) {
-        statusText = 'Listo (toca para reconectar)';
-        dotClass = 'bg-sky-400';
-        badgeText = driveCfg.folderName || 'Reconectar';
+      if (customState === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        label.textContent = 'Sincronizando...';
+        if (mStatus) mStatus.textContent = 'Sincronizando con Drive...';
+        return;
       }
 
-      if (dot) dot.className = `w-2 h-2 rounded-full ${dotClass} shrink-0`;
-      if (label) label.textContent = 'Google Drive';
-      if (badge) badge.textContent = badgeText;
-      if (mStatus) mStatus.textContent = statusText;
-      if (mFolder) mFolder.textContent = driveCfg.folderName || 'Ninguna carpeta seleccionada';
-      if (mSync) mSync.textContent = driveRuntime.lastSyncStr || '—';
+      if (driveAccessToken) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        label.textContent = 'Drive conectado';
+        badge.textContent = driveConfig.folderName || 'Conectado';
+        if (mStatus) mStatus.textContent = 'Conectado';
+      } else if (driveConfig.folderId) {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+        label.textContent = 'Google Drive';
+        badge.textContent = driveConfig.folderName || 'Listo';
+        if (mStatus) mStatus.textContent = 'Listo para reconectar';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-neutral-600 shrink-0';
+        label.textContent = 'Google Drive';
+        badge.textContent = 'Conectar';
+        if (mStatus) mStatus.textContent = 'Sin conectar';
+      }
+      if (mFolder) mFolder.textContent = driveConfig.folderName || 'Sin carpeta elegida';
+      if (mSync) mSync.textContent = driveLastSyncLabel;
     }
 
     function openDriveModal() {
-      const m = document.getElementById('driveModal');
-      document.getElementById('driveClientIdInput').value = driveCfg.clientId || '';
-      document.getElementById('driveApiKeyInput').value = driveCfg.apiKey || '';
-      updateDriveStatusUI();
-      m.classList.remove('hidden');
-      m.classList.add('flex');
+      const modal = document.getElementById('driveModal');
+      document.getElementById('driveClientIdInput').value = driveConfig.clientId || '';
+      document.getElementById('driveApiKeyInput').value = driveConfig.apiKey || '';
+      updateDriveUiStatus();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
     }
 
     function closeDriveModal() {
-      const m = document.getElementById('driveModal');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
+      const modal = document.getElementById('driveModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
-    function readDriveInputs() {
-      const cid = (document.getElementById('driveClientIdInput')?.value || '').trim();
-      const key = (document.getElementById('driveApiKeyInput')?.value || '').trim();
-      if (cid) driveCfg.clientId = cid;
-      if (key) driveCfg.apiKey = key;
+    function persistDriveInputs() {
+      const cid = document.getElementById('driveClientIdInput').value.trim();
+      const key = document.getElementById('driveApiKeyInput').value.trim();
+      if (cid) driveConfig.clientId = cid;
+      if (key) driveConfig.apiKey = key;
       saveDriveConfig();
     }
 
-    function ensureGoogleLibs(cb) {
-      if (!window.google || !window.google.accounts || !window.gapi) {
-        showToast('Cargando servicios de Google, intenta en 2 segundos...');
+    function connectGoogleDrive(silent = false) {
+      persistDriveInputs();
+      if (!driveConfig.clientId) {
+        if (!silent) showToast('Falta el ID de cliente OAuth');
         return;
       }
-      if (!driveRuntime.pickerLoaded) {
-        window.gapi.load('picker', () => {
-          driveRuntime.pickerLoaded = true;
-          cb();
-        });
-      } else {
-        cb();
+      if (!window.google || !google.accounts || !google.accounts.oauth2) {
+        if (!silent) showToast('Cargando librería de Google, intenta de nuevo...');
+        return;
       }
-    }
 
-    function requestDriveAccessToken(promptMode, onSuccess) {
-      readDriveInputs();
-      if (!driveCfg.clientId) {
-        showToast('Pega primero tu ID de cliente OAuth');
-        return;
-      }
-      ensureGoogleLibs(() => {
-        driveRuntime.tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: driveCfg.clientId,
-          scope: DRIVE_SCOPES,
-          callback: (resp) => {
-            if (resp && resp.access_token) {
-              driveRuntime.accessToken = resp.access_token;
-              driveRuntime.tokenExpiresAt = Date.now() + ((resp.expires_in || 3500) * 1000);
-              updateDriveStatusUI();
-              if (onSuccess) onSuccess(resp.access_token);
+      driveTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: driveConfig.clientId,
+        scope: DRIVE_SCOPES,
+        callback: async (tokenResponse) => {
+          if (tokenResponse && tokenResponse.access_token) {
+            driveAccessToken = tokenResponse.access_token;
+            updateDriveUiStatus();
+            if (!silent) showToast('Sesión iniciada con Google');
+            await detectExistingDriveDb();
+            if (!driveConfig.folderId && !silent) {
+              loadDriveFoldersList();
             } else {
-              showToast('No se pudo autorizar Google Drive');
+              await syncNowWithDrive(!silent);
             }
           }
-        });
-        driveRuntime.tokenClient.requestAccessToken({ prompt: promptMode });
-      });
-    }
-
-    function connectGoogleDrive() {
-      requestDriveAccessToken('select_account', async (token) => {
-        showToast('Cuenta de Google conectada');
-        const found = await autoDetectExistingDriveDatabase(token);
-        if (found) {
-          await syncNowWithDrive(true);
-        } else if (driveCfg.folderId) {
-          await syncNowWithDrive(true);
-        } else {
-          loadDriveFoldersList();
         }
       });
+
+      driveTokenClient.requestAccessToken({ prompt: silent ? '' : 'select_account' });
     }
 
-    async function autoDetectExistingDriveDatabase(token) {
+    function disconnectGoogleDrive() {
+      if (driveAccessToken && window.google && google.accounts && google.accounts.oauth2) {
+        try { google.accounts.oauth2.revoke(driveAccessToken); } catch (e) {}
+      }
+      driveAccessToken = '';
+      driveConfig.folderId = '';
+      driveConfig.folderName = '';
+      driveConfig.fileId = '';
+      saveDriveConfig();
+      showToast('Cuenta de Google desconectada');
+    }
+
+    async function detectExistingDriveDb() {
+      if (!driveAccessToken) return;
       try {
         const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and trashed=false`);
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,parents)`, {
-          headers: { Authorization: `Bearer ${token}` }
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,parents,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
         });
-        if (!res.ok) return false;
-        const json = await res.json();
-        const file = json.files && json.files[0];
-        if (!file) return false;
-
-        driveCfg.fileId = file.id;
-        if (file.parents && file.parents[0]) {
-          driveCfg.folderId = file.parents[0];
-          const fRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveCfg.folderId}?fields=id,name`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (fRes.ok) {
-            const fData = await fRes.json();
-            driveCfg.folderName = fData.name || 'Carpeta vinculada';
+        const data = await res.json();
+        if (data.files && data.files.length > 0) {
+          const found = data.files[0];
+          driveConfig.fileId = found.id;
+          if (found.parents && found.parents.length > 0) {
+            driveConfig.folderId = found.parents[0];
+            try {
+              const fRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveConfig.folderId}?fields=name`, {
+                headers: { Authorization: `Bearer ${driveAccessToken}` }
+              });
+              const fData = await fRes.json();
+              if (fData && fData.name) driveConfig.folderName = fData.name;
+            } catch (e) {}
           }
+          saveDriveConfig();
         }
-        saveDriveConfig();
-        return true;
-      } catch (e) {
-        return false;
-      }
+      } catch (e) {}
     }
 
     async function loadDriveFoldersList() {
-      readDriveInputs();
-      const fetchFolders = async (token) => {
-        const box = document.getElementById('driveFolderBrowser');
-        const listEl = document.getElementById('driveFoldersListContainer');
-        if (!box || !listEl) return;
-        box.classList.remove('hidden');
-        listEl.innerHTML = `<div class="text-neutral-500 py-2 text-center">Cargando carpetas de Drive...</div>`;
-
-        try {
-          const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");
-          const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=50&orderBy=name&fields=files(id,name)`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (!res.ok) throw new Error('folders_failed');
-          const json = await res.json();
-          const folders = json.files || [];
-
-          if (!folders.length) {
-            listEl.innerHTML = `<div class="text-neutral-500 py-2 text-center">No hay carpetas creadas aún. Crea una arriba (ej. BulletJournal).</div>`;
-            return;
-          }
-
-          listEl.innerHTML = folders.map(f => `
-            <button type="button" onclick="selectDriveFolderNative('${f.id}', '${escapeHtml(f.name).replace(/'/g, "\\'")}')"
-              class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left ${driveCfg.folderId === f.id ? 'bg-neutral-800 text-sky-400 font-semibold' : 'hover:bg-neutral-800/70 text-neutral-200'} transition">
-              <span class="truncate">📁 ${escapeHtml(f.name)}</span>
-              <span class="text-[10px] text-neutral-500 shrink-0">${driveCfg.folderId === f.id ? 'Activa' : 'Elegir'}</span>
-            </button>
-          `).join('');
-        } catch (err) {
-          listEl.innerHTML = `<div class="text-red-400 py-2 text-center">Error al listar carpetas. Revisa que Google Drive API esté habilitada.</div>`;
-        }
-      };
-
-      if (driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt) {
-        await fetchFolders(driveRuntime.accessToken);
-      } else {
-        requestDriveAccessToken('', fetchFolders);
+      if (!driveAccessToken) {
+        connectGoogleDrive(false);
+        return;
       }
-    }
+      const browser = document.getElementById('driveFolderBrowser');
+      const list = document.getElementById('driveFoldersListContainer');
+      browser.classList.remove('hidden');
+      list.innerHTML = '<div class="text-neutral-500 py-2">Cargando carpetas...</div>';
 
-    function selectDriveFolderNative(folderId, folderName) {
-      driveCfg.folderId = folderId;
-      driveCfg.folderName = folderName || 'Carpeta Drive';
-      driveCfg.fileId = '';
-      saveDriveConfig();
-      const box = document.getElementById('driveFolderBrowser');
-      if (box) box.classList.add('hidden');
-      showToast(`Carpeta elegida: ${driveCfg.folderName}`);
-      syncNowWithDrive(true);
+      try {
+        const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&orderBy=name&pageSize=50`, {
+          headers: { Authorization: `Bearer ${driveAccessToken}` }
+        });
+        const data = await res.json();
+        const folders = data.files || [];
+        if (!folders.length) {
+          list.innerHTML = '<div class="text-neutral-500 py-2">Aún no hay carpetas creadas por la app. Crea una arriba.</div>';
+          return;
+        }
+        list.innerHTML = folders.map(f => `
+          <button type="button" onclick="selectDriveFolder('${f.id}', '${escapeHtml(f.name)}')"
+            class="w-full text-left px-3 py-2 rounded-xl bg-[#1c1c1c] hover:bg-neutral-700 text-neutral-100 flex items-center justify-between transition">
+            <span class="truncate">📁 ${escapeHtml(f.name)}</span>
+            ${driveConfig.folderId === f.id ? '<span class="text-[10px] text-emerald-400">Activa</span>' : ''}
+          </button>
+        `).join('');
+      } catch (e) {
+        list.innerHTML = '<div class="text-red-400 py-2">No se pudieron listar las carpetas.</div>';
+      }
     }
 
     async function createDriveFolderNative() {
-      const inp = document.getElementById('newDriveFolderNameInput');
-      const name = (inp && inp.value || '').trim();
-      if (!name) {
-        showToast('Escribe un nombre para la carpeta');
+      const input = document.getElementById('newDriveFolderNameInput');
+      const name = (input.value || '').trim() || 'BulletJournal';
+      if (!driveAccessToken) {
+        connectGoogleDrive(false);
         return;
       }
-      const doCreate = async (token) => {
-        try {
-          const res = await fetch('https://www.googleapis.com/drive/v3/files?fields=id,name', {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              name,
-              mimeType: 'application/vnd.google-apps.folder'
-            })
-          });
-          if (!res.ok) throw new Error('create_folder_failed');
-          const folder = await res.json();
-          if (inp) inp.value = '';
-          selectDriveFolderNative(folder.id, folder.name);
-        } catch (e) {
-          showToast('No se pudo crear la carpeta en Drive');
+      try {
+        const res = await fetch('https://www.googleapis.com/drive/v3/files', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${driveAccessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name,
+            mimeType: 'application/vnd.google-apps.folder'
+          })
+        });
+        const folder = await res.json();
+        if (folder && folder.id) {
+          input.value = '';
+          await selectDriveFolder(folder.id, folder.name);
         }
-      };
-
-      if (driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt) {
-        await doCreate(driveRuntime.accessToken);
-      } else {
-        requestDriveAccessToken('', doCreate);
+      } catch (e) {
+        showToast('Error al crear carpeta en Drive');
       }
     }
 
-    function openDriveFolderPicker() {
-      loadDriveFoldersList();
+    async function selectDriveFolder(folderId, folderName) {
+      driveConfig.folderId = folderId;
+      driveConfig.folderName = folderName;
+      driveConfig.fileId = '';
+      saveDriveConfig();
+      document.getElementById('driveFolderBrowser').classList.add('hidden');
+      showToast(`Carpeta vinculada: ${folderName}`);
+      await syncNowWithDrive(true);
     }
 
     function scheduleDriveAutoSync() {
-      if (!driveCfg.folderId || !driveRuntime.accessToken || Date.now() >= driveRuntime.tokenExpiresAt) return;
-      clearTimeout(driveRuntime.syncTimer);
-      driveRuntime.syncTimer = setTimeout(() => {
-        uploadStateToDrive(false);
-      }, 1800);
+      if (!driveAccessToken || !driveConfig.folderId) return;
+      clearTimeout(driveSyncTimer);
+      driveSyncTimer = setTimeout(() => syncNowWithDrive(false), 1800);
     }
 
-    async function syncNowWithDrive(interactive = false) {
-      if (!driveCfg.folderId) {
-        if (interactive) showToast('Primero elige una carpeta de Google Drive');
+    async function syncNowWithDrive(notify = false) {
+      if (!driveAccessToken) {
+        if (notify) connectGoogleDrive(false);
         return;
       }
-      const runSync = async (token) => {
-        driveRuntime.syncing = true;
-        updateDriveStatusUI();
-        try {
-          const remote = await fetchRemoteDriveState(token);
-          if (remote && remote.data) {
-            const localUpdated = state._updatedAt || 0;
-            const remoteUpdated = remote.data._updatedAt || 0;
-            if (remoteUpdated > localUpdated) {
-              state = {
-                collections: Array.isArray(remote.data.collections) ? remote.data.collections : [],
-                entries: Array.isArray(remote.data.entries) ? remote.data.entries : [],
-                reflections: remote.data.reflections || {},
-                habits: Array.isArray(remote.data.habits) ? remote.data.habits : [],
-                _updatedAt: remoteUpdated
-              };
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              render();
-              showToast('Datos descargados desde Google Drive');
-            } else {
-              await uploadStateToDrive(interactive);
-            }
-          } else {
-            await uploadStateToDrive(interactive);
-          }
-          driveRuntime.lastSyncStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        } catch (err) {
-          if (interactive) showToast('Error al sincronizar con Google Drive');
-        } finally {
-          driveRuntime.syncing = false;
-          updateDriveStatusUI();
-        }
-      };
-
-      if (driveRuntime.accessToken && Date.now() < driveRuntime.tokenExpiresAt) {
-        await runSync(driveRuntime.accessToken);
-      } else if (interactive) {
-        requestDriveAccessToken('', runSync);
-      }
-    }
-
-    async function fetchRemoteDriveState(token) {
-      const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and '${driveCfg.folderId}' in parents and trashed=false`);
-      const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!listRes.ok) throw new Error('list_failed');
-      const listJson = await listRes.json();
-      const file = listJson.files && listJson.files[0];
-      if (!file) return null;
-      driveCfg.fileId = file.id;
-      saveDriveConfig();
-
-      const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (!fileRes.ok) throw new Error('download_failed');
-      const data = await fileRes.json();
-      return { fileId: file.id, data };
-    }
-
-    async function uploadStateToDrive(notify = false) {
-      const token = driveRuntime.accessToken;
-      if (!token || Date.now() >= driveRuntime.tokenExpiresAt || !driveCfg.folderId) return;
-
-      driveRuntime.syncing = true;
-      updateDriveStatusUI();
+      updateDriveUiStatus('syncing');
       try {
-        const payload = JSON.stringify(state);
-        if (!driveCfg.fileId) {
-          const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and '${driveCfg.folderId}' in parents and trashed=false`);
-          const check = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`, {
-            headers: { Authorization: `Bearer ${token}` }
+        let remoteFile = null;
+        if (driveConfig.fileId) {
+          const check = await fetch(`https://www.googleapis.com/drive/v3/files/${driveConfig.fileId}?fields=id,modifiedTime,trashed`, {
+            headers: { Authorization: `Bearer ${driveAccessToken}` }
           });
-          const checkJson = await check.json();
-          if (checkJson.files && checkJson.files[0]) {
-            driveCfg.fileId = checkJson.files[0].id;
+          if (check.ok) {
+            const meta = await check.json();
+            if (!meta.trashed) remoteFile = meta;
+          }
+        }
+        if (!remoteFile) {
+          const parentFilter = driveConfig.folderId ? ` and '${driveConfig.folderId}' in parents` : '';
+          const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and trashed=false${parentFilter}`);
+          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&pageSize=1`, {
+            headers: { Authorization: `Bearer ${driveAccessToken}` }
+          });
+          const searchData = await searchRes.json();
+          if (searchData.files && searchData.files.length > 0) {
+            remoteFile = searchData.files[0];
+            driveConfig.fileId = remoteFile.id;
             saveDriveConfig();
           }
         }
 
-        if (driveCfg.fileId) {
-          const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${driveCfg.fileId}?uploadType=media`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json'
-            },
-            body: payload
+        let downloadedNewer = false;
+        if (remoteFile) {
+          const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${remoteFile.id}?alt=media`, {
+            headers: { Authorization: `Bearer ${driveAccessToken}` }
           });
-          if (!res.ok) throw new Error('patch_failed');
-        } else {
+          if (dlRes.ok) {
+            const remoteState = await dlRes.json();
+            const remoteUpdated = Number(remoteState._updatedAt || 0);
+            const localUpdated = Number(state._updatedAt || 0);
+            if (remoteUpdated > localUpdated && (remoteState.entries || remoteState.collections)) {
+              state = {
+                collections: Array.isArray(remoteState.collections) ? remoteState.collections : state.collections,
+                entries: Array.isArray(remoteState.entries) ? remoteState.entries : state.entries,
+                reflections: remoteState.reflections || state.reflections,
+                habits: Array.isArray(remoteState.habits) ? remoteState.habits : state.habits,
+                _updatedAt: remoteUpdated
+              };
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+              renderAll();
+              downloadedNewer = true;
+            }
+          }
+        }
+
+        if (!downloadedNewer) {
+          const boundary = 'bujo_sync_boundary_' + Date.now();
           const metadata = {
             name: DRIVE_DB_FILENAME,
-            mimeType: 'application/json',
-            parents: [driveCfg.folderId]
+            mimeType: 'application/json'
           };
-          const boundary = '-------bujo_boundary_' + Date.now();
+          if (!remoteFile && driveConfig.folderId) {
+            metadata.parents = [driveConfig.folderId];
+          }
           const body =
             `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
-            `${JSON.stringify(metadata)}\r\n` +
-            `--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
-            `${payload}\r\n--${boundary}--`;
+            JSON.stringify(metadata) +
+            `\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n` +
+            JSON.stringify(state) +
+            `\r\n--${boundary}--`;
 
-          const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', {
-            method: 'POST',
+          const url = remoteFile
+            ? `https://www.googleapis.com/upload/drive/v3/files/${remoteFile.id}?uploadType=multipart`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+          const upRes = await fetch(url, {
+            method: remoteFile ? 'PATCH' : 'POST',
             headers: {
-              Authorization: `Bearer ${token}`,
+              Authorization: `Bearer ${driveAccessToken}`,
               'Content-Type': `multipart/related; boundary=${boundary}`
             },
             body
           });
-          if (!res.ok) throw new Error('create_failed');
-          const created = await res.json();
-          if (created && created.id) {
-            driveCfg.fileId = created.id;
-            saveDriveConfig();
+          if (upRes.ok) {
+            const savedMeta = await upRes.json();
+            if (savedMeta && savedMeta.id) {
+              driveConfig.fileId = savedMeta.id;
+              saveDriveConfig();
+            }
           }
         }
-        driveRuntime.lastSyncStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        if (notify) showToast('Guardado en Google Drive');
-      } catch (e) {
-        if (notify) showToast('No se pudo subir a Google Drive');
-      } finally {
-        driveRuntime.syncing = false;
-        updateDriveStatusUI();
-      }
-    }
 
-    function disconnectGoogleDrive() {
-      driveRuntime.accessToken = null;
-      driveRuntime.tokenExpiresAt = 0;
-      driveCfg.folderId = '';
-      driveCfg.folderName = '';
-      driveCfg.fileId = '';
-      saveDriveConfig();
-      showToast('Google Drive desconectado');
+        const now = new Date();
+        driveLastSyncLabel = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        updateDriveUiStatus();
+        if (notify) showToast(downloadedNewer ? 'Datos actualizados desde Google Drive' : 'Sincronizado con Google Drive');
+      } catch (e) {
+        updateDriveUiStatus();
+        if (notify) showToast('Error al sincronizar con Google Drive');
+      }
     }
 
     function exportLocalJsonBackup() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
+      a.href = URL.createObjectURL(blob);
       a.download = `bulletjournal_respaldo_${toIsoDate(new Date())}.json`;
       a.click();
-      URL.revokeObjectURL(url);
-      showToast('Respaldo .json descargado');
     }
 
-    function importLocalJsonBackup(ev) {
-      const file = ev.target.files && ev.target.files[0];
+    function importLocalJsonBackup(event) {
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = () => {
         try {
-          const parsed = JSON.parse(e.target.result);
+          const parsed = JSON.parse(reader.result);
           state = {
             collections: Array.isArray(parsed.collections) ? parsed.collections : [],
             entries: Array.isArray(parsed.entries) ? parsed.entries : [],
@@ -899,85 +810,39 @@
             _updatedAt: Date.now()
           };
           saveState();
-          render();
-          closeDriveModal();
-          showToast('Datos restaurados correctamente');
-        } catch (err) {
-          showToast('Archivo JSON no válido');
+          renderAll();
+          showToast('Respaldo importado correctamente');
+        } catch (e) {
+          showToast('El archivo JSON no es válido');
         }
       };
       reader.readAsText(file);
+      event.target.value = '';
     }
 
-    const ui = {
-      route: 'journal',
-      timeScale: 'day',
-      yearViewMode: 'chrono',
-      selectedDate: toIsoDate(new Date()),
-      activeCollectionId: null,
-      activeTag: null,
-      activePageId: null,
-      activeEntryId: null,
-      previousRoute: { route: 'journal', timeScale: 'day', activeCollectionId: null, activeTag: null },
-      navStack: [],
-      searchOpen: false,
-      searchQuery: '',
-      filterType: 'all',
-      filterUrgent: false,
-      habitMonthOffset: 0,
-      calViewYear: new Date().getFullYear(),
-      calViewMonth: new Date().getMonth(),
-      habitHistoryId: null,
-      habitHistoryYear: new Date().getFullYear()
-    };
-
-    let quickComposerType = 'task';
-    let quickComposerPriority = false;
-    let quickComposerText = '';
-    let quickSlashMenu = { items: [], selectedIdx: 0 };
-    let pageMenuState = { blockId: null, items: [], selectedIdx: 0 };
-    let focusedBlockId = null;
-    let desktopSidebarHidden = false;
-    let keepQuickInputFocused = false;
+    /* ==========================================================================
+       ESTADO DE NAVEGACIÓN Y RENDERIZADO PRINCIPAL
+       ========================================================================== */
+    let currentView = 'scale';
+    let currentScale = 'day';
+    let currentDate = toIsoDate(new Date());
+    let activeCollectionId = null;
+    let activeTag = null;
+    let activePageId = null;
+    let yearViewMode = 'chrono';
+    let searchQuery = '';
+    let filterType = 'all';
+    let filterUrgentOnly = false;
+    let composerBulletType = 'task';
+    let composerUrgent = false;
+    let composerCollectionId = null;
+    let composerPendingImage = null;
     let editingCollectionId = null;
-    let draggedColId = null;
-    let draggedColDropPos = 'after';
-    let draggedEntryId = null;
-    let draggedEntryDropPos = 'after';
-    let pendingImageTarget = null;
-    let isPointerSelecting = false;
-
-    let graphSim = {
-      nodes: [],
-      edges: [],
-      zoom: 1,
-      panX: 0,
-      panY: 0,
-      dragNodeId: null,
-      isPanning: false,
-      lastX: 0,
-      lastY: 0,
-      hoverNodeId: null,
-      selectedNodeId: null,
-      filter: { collections: true, pages: true, tags: true },
-      raf: null
-    };
-
-    function openImageLightbox(src) {
-      if (!src) return;
-      const box = document.getElementById('imageLightbox');
-      const img = document.getElementById('imageLightboxImg');
-      img.src = src;
-      box.classList.remove('hidden');
-      box.classList.add('flex');
-    }
-
-    function closeImageLightbox() {
-      const box = document.getElementById('imageLightbox');
-      if (!box) return;
-      box.classList.add('hidden');
-      box.classList.remove('flex');
-    }
+    let calModalMonthDate = new Date();
+    let habitHistoryId = null;
+    let habitHistoryYear = new Date().getFullYear();
+    let pendingUploadTarget = { mode: 'composer', entryId: null };
+    let desktopSidebarCollapsed = false;
 
     function toggleSidebar(open) {
       const sb = document.getElementById('sidebar');
@@ -992,2328 +857,680 @@
     }
 
     function toggleDesktopSidebar() {
-      desktopSidebarHidden = !desktopSidebarHidden;
+      desktopSidebarCollapsed = !desktopSidebarCollapsed;
       const sb = document.getElementById('sidebar');
-      const expandBtn = document.getElementById('desktopExpandBtn');
-      const floatNav = document.getElementById('bottomFloatingNav');
-      if (desktopSidebarHidden) {
-        sb.classList.add('lg:hidden');
-        expandBtn.classList.remove('hidden');
-        expandBtn.classList.add('lg:flex');
-        floatNav.classList.remove('lg:left-72');
+      const exp = document.getElementById('desktopExpandBtn');
+      const nav = document.getElementById('bottomFloatingNav');
+      if (desktopSidebarCollapsed) {
+        sb.classList.add('lg:w-0', 'lg:p-0');
+        exp.classList.remove('hidden');
+        exp.classList.add('lg:flex');
+        nav.classList.remove('lg:left-72');
       } else {
-        sb.classList.remove('lg:hidden');
-        expandBtn.classList.add('hidden');
-        expandBtn.classList.remove('lg:flex');
-        floatNav.classList.add('lg:left-72');
+        sb.classList.remove('lg:w-0', 'lg:p-0');
+        exp.classList.add('hidden');
+        exp.classList.remove('lg:flex');
+        nav.classList.add('lg:left-72');
       }
     }
 
-    function snapshotCurrentRoute() {
-      const snap = {
-        route: ui.route,
-        timeScale: ui.timeScale,
-        activeCollectionId: ui.activeCollectionId,
-        activeTag: ui.activeTag,
-        activePageId: ui.activePageId
-      };
-      if (ui.route !== 'entryDetail') {
-        ui.navStack.push(snap);
-        if (ui.navStack.length > 10) ui.navStack.shift();
-        ui.previousRoute = snap;
-      }
-    }
-
-    function navigate(route, param = null) {
-      snapshotCurrentRoute();
-      ui.route = route;
-      if (route === 'collection') ui.activeCollectionId = param;
-      if (route === 'tag') ui.activeTag = param;
-      if (route === 'page') ui.activePageId = param;
-      if (route === 'entryDetail') ui.activeEntryId = param;
+    function navigate(view, param = null) {
+      currentView = view;
+      if (view === 'collection') activeCollectionId = param;
+      if (view === 'tag') activeTag = param;
+      if (view === 'page') activePageId = param;
       toggleSidebar(false);
-      render();
+      renderAll();
     }
 
     function setTimeScale(scale) {
-      ui.route = 'journal';
-      ui.timeScale = scale;
-      ui.navStack = [];
+      currentScale = scale;
+      currentView = 'scale';
       toggleSidebar(false);
-      render();
-    }
-
-    function setTimeScale(scale) {
-      ui.route = 'journal';
-      ui.timeScale = scale;
-      toggleSidebar(false);
-      render();
+      renderAll();
     }
 
     function setYearViewMode(mode) {
-      ui.yearViewMode = mode;
-      render();
+      yearViewMode = mode;
+      renderAll();
     }
 
-    function shiftDate(dir) {
-      const d = parseIsoDate(ui.selectedDate);
-      if (ui.timeScale === 'day') d.setDate(d.getDate() + dir);
-      else if (ui.timeScale === 'week') d.setDate(d.getDate() + dir * 7);
-      else if (ui.timeScale === 'month') d.setMonth(d.getMonth() + dir);
-      else if (ui.timeScale === 'year') d.setFullYear(d.getFullYear() + dir);
-      ui.selectedDate = toIsoDate(d);
-      render();
+    function shiftDate(delta) {
+      const d = parseIsoDate(currentDate);
+      if (currentScale === 'day') d.setDate(d.getDate() + delta);
+      else if (currentScale === 'week') d.setDate(d.getDate() + delta * 7);
+      else if (currentScale === 'month') d.setMonth(d.getMonth() + delta);
+      else if (currentScale === 'year') d.setFullYear(d.getFullYear() + delta);
+      currentDate = toIsoDate(d);
+      renderAll();
     }
 
     function toggleSearchBar() {
-      ui.searchOpen = !ui.searchOpen;
       const bar = document.getElementById('searchFilterBar');
-      bar.classList.toggle('hidden', !ui.searchOpen);
-      if (ui.searchOpen) document.getElementById('searchInput').focus();
+      bar.classList.toggle('hidden');
+      if (!bar.classList.contains('hidden')) {
+        document.getElementById('searchInput').focus();
+      }
     }
 
     function handleSearchInput(val) {
-      ui.searchQuery = val;
+      searchQuery = val.trim().toLowerCase();
       renderMainBody();
     }
 
     function setFilterType(t) {
-      ui.filterType = t;
-      updateFilterButtonsUI();
+      filterType = t;
+      document.querySelectorAll('.ftype-btn').forEach(btn => {
+        const active = btn.dataset.ftype === t;
+        btn.className = active
+          ? 'ftype-btn px-2.5 py-1 rounded-full bg-neutral-200 text-neutral-900 font-medium'
+          : 'ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300';
+      });
       renderMainBody();
     }
 
     function toggleFilterUrgent() {
-      ui.filterUrgent = !ui.filterUrgent;
-      updateFilterButtonsUI();
+      filterUrgentOnly = !filterUrgentOnly;
+      const btn = document.getElementById('filterUrgentBtn');
+      btn.className = filterUrgentOnly
+        ? 'px-2.5 py-1 rounded-full bg-amber-400 text-neutral-950 font-semibold'
+        : 'px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300';
       renderMainBody();
     }
 
     function clearFilters() {
-      ui.searchQuery = '';
-      ui.filterType = 'all';
-      ui.filterUrgent = false;
-      const inp = document.getElementById('searchInput');
-      if (inp) inp.value = '';
-      updateFilterButtonsUI();
+      searchQuery = '';
+      filterType = 'all';
+      filterUrgentOnly = false;
+      document.getElementById('searchInput').value = '';
+      setFilterType('all');
+      document.getElementById('filterUrgentBtn').className = 'px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300';
       renderMainBody();
     }
 
-    function updateFilterButtonsUI() {
-      document.querySelectorAll('.ftype-btn').forEach(btn => {
-        const active = btn.dataset.ftype === ui.filterType;
-        btn.className = `ftype-btn px-2.5 py-1 rounded-full text-xs font-medium ${active ? 'bg-neutral-200 text-neutral-900' : 'bg-[#1d1d1d] text-neutral-300'}`;
+    function getActiveEntries() {
+      return state.entries.filter(e => !e.deleted);
+    }
+
+    function getBulletSymbol(e) {
+      if (e.type === 'page') return '📄';
+      if (e.type === 'note') return '—';
+      if (e.type === 'event') return '○';
+      if (e.status === 'done') return '×';
+      if (e.status === 'migrated') return '›';
+      if (e.status === 'scheduled') return '‹';
+      return '•';
+    }
+
+    function extractTags(text) {
+      const matches = String(text || '').match(/#[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g);
+      return matches ? [...new Set(matches.map(t => t.toLowerCase()))] : [];
+    }
+
+    function getAllTags() {
+      const map = {};
+      getActiveEntries().forEach(e => {
+        extractTags(e.text).forEach(tag => {
+          map[tag] = (map[tag] || 0) + 1;
+        });
       });
-      const uBtn = document.getElementById('filterUrgentBtn');
-      if (uBtn) {
-        uBtn.className = `px-2.5 py-1 rounded-full text-xs font-medium ${ui.filterUrgent ? 'bg-amber-400 text-neutral-950' : 'bg-[#1d1d1d] text-neutral-300'}`;
-      }
+      return Object.entries(map).sort((a, b) => b[1] - a[1]);
     }
 
-    function extractTagsAndMentions(text) {
-      const tags = [];
-      const mentions = [];
-      const tagMatches = String(text || '').match(/#([a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ]+)/g);
-      if (tagMatches) {
-        tagMatches.forEach(t => {
-          const clean = t.slice(1).toLowerCase();
-          if (!tags.includes(clean)) tags.push(clean);
-        });
-      }
-      const mentionMatches = String(text || '').match(/@([a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ]+)/g);
-      if (mentionMatches) {
-        mentionMatches.forEach(m => {
-          const clean = m.slice(1).toLowerCase();
-          if (!mentions.includes(clean)) mentions.push(clean);
-        });
-      }
-      return { tags, mentions };
-    }
+    function renderSidebar() {
+      const active = getActiveEntries();
+      const inboxCount = active.filter(e => !e.date && !e.collectionId && !e.parentId).length;
+      document.getElementById('inboxCountBadge').textContent = inboxCount;
 
-    function findCollectionByName(name) {
-      const target = String(name || '').toLowerCase();
-      return state.collections.find(c => c.name.toLowerCase().replace(/\s+/g, '') === target || c.name.toLowerCase() === target);
-    }
+      const today = toIsoDate(new Date());
+      const doneToday = state.habits.filter(h => h.logs && h.logs[today]).length;
+      document.getElementById('habitsSummaryBadge').textContent = `${doneToday}/${state.habits.length}`;
+      document.getElementById('graphNodesBadge').textContent = state.collections.length + active.filter(e => e.type === 'page').length;
 
-    function getDescendantCollectionIds(rootId) {
-      const ids = [rootId];
-      let added = true;
-      while (added) {
-        added = false;
-        state.collections.forEach(c => {
-          if (c.parentId && ids.includes(c.parentId) && !ids.includes(c.id)) {
-            ids.push(c.id);
-            added = true;
-          }
-        });
-      }
-      return ids;
-    }
-
-    function getCollectionPath(colId) {
-      if (!colId) return '';
-      const names = [];
-      let curr = state.collections.find(c => c.id === colId);
-      let guard = 0;
-      while (curr && guard < 10) {
-        names.unshift(curr.name);
-        curr = curr.parentId ? state.collections.find(c => c.id === curr.parentId) : null;
-        guard++;
-      }
-      return names.join(' / ');
-    }
-
-    function formatEntryText(text) {
-      let safe = escapeHtml(text || '');
-      safe = safe.replace(/(#[a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ]+)/g, '<span class="text-emerald-400 font-medium">$1</span>');
-      safe = safe.replace(/(@[a-zA-Z0-9_áéíóúÁÉÍÓÚñÑ]+)/g, (m) => {
-        const name = m.slice(1);
-        return `<button type="button" onclick="event.stopPropagation(); openMentionTarget('${escapeHtml(name)}')" class="text-sky-400 hover:underline font-medium">${m}</button>`;
+      document.querySelectorAll('.scale-tab').forEach(btn => {
+        const isCurrent = currentView === 'scale' && btn.dataset.scale === currentScale;
+        btn.className = isCurrent
+          ? 'scale-tab py-1.5 text-xs font-semibold rounded-xl transition bg-neutral-100 text-neutral-950'
+          : 'scale-tab py-1.5 text-xs font-medium rounded-xl transition text-neutral-400 hover:text-white';
       });
-      return safe;
-    }
 
-    function openMentionTarget(name) {
-      const col = findCollectionByName(name);
-      if (col) { navigate('collection', col.id); return; }
-      const target = name.toLowerCase();
-      const page = state.entries.find(e => !e.deleted && e.type === 'page' && e.title.toLowerCase().replace(/\s+/g, '').includes(target));
-      if (page) openPage(page.id);
-    }
+      document.querySelectorAll('.scale-pill').forEach(btn => {
+        const isCurrent = currentView === 'scale' && btn.dataset.scale === currentScale;
+        btn.className = isCurrent
+          ? 'scale-pill px-4 py-2 rounded-full text-xs font-semibold transition bg-neutral-100 text-neutral-950'
+          : 'scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white';
+      });
 
-    function getEntryTypeSymbol(type, done = false) {
-      if (type === 'task') {
-        return done
-          ? `<span class="text-neutral-500 font-bold text-sm leading-none">×</span>`
-          : `<span class="w-2 h-2 rounded-full bg-neutral-200 inline-block"></span>`;
+      const treeEl = document.getElementById('collectionsTree');
+      function renderColBranch(parentId, depth = 0) {
+        const children = state.collections.filter(c => (c.parentId || null) === parentId);
+        return children.map(col => {
+          const count = active.filter(e => e.collectionId === col.id && !e.parentId).length;
+          const isSel = currentView === 'collection' && activeCollectionId === col.id;
+          const subHtml = col.collapsed ? '' : renderColBranch(col.id, depth + 1);
+          return `
+            <div style="padding-left:${depth * 12}px">
+              <div class="group flex items-center justify-between px-3 py-2 rounded-xl text-sm transition cursor-pointer ${isSel ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
+                onclick="navigate('collection', '${col.id}')">
+                <span class="truncate">${escapeHtml(col.name)}</span>
+                <div class="flex items-center gap-1.5">
+                  <button onclick="event.stopPropagation(); openCollectionModal('${col.id}')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1">✎</button>
+                  <span class="text-xs text-neutral-500">${count}</span>
+                </div>
+              </div>
+              ${subHtml}
+            </div>
+          `;
+        }).join('');
       }
-      if (type === 'note') return `<span class="text-neutral-400 font-bold text-sm leading-none">—</span>`;
-      if (type === 'event') return `<span class="w-2.5 h-2.5 rounded-full border border-neutral-300 inline-block"></span>`;
-      if (type === 'page') {
-        return `<svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`;
-      }
-      if (type === 'image') {
-        return `<svg class="w-3.5 h-3.5 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>`;
-      }
-      return `<span class="w-2 h-2 rounded-full bg-neutral-400 inline-block"></span>`;
+      treeEl.innerHTML = renderColBranch(null, 0);
+
+      const tagsEl = document.getElementById('tagsList');
+      const tags = getAllTags();
+      tagsEl.innerHTML = tags.length
+        ? tags.map(([tag, count]) => `
+          <button onclick="navigate('tag', '${escapeHtml(tag)}')" class="w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs transition ${currentView === 'tag' && activeTag === tag ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-400 hover:text-white hover:bg-neutral-800/60'}">
+            <span class="truncate">${escapeHtml(tag)}</span>
+            <span class="text-neutral-600">${count}</span>
+          </button>
+        `).join('')
+        : '<div class="px-3 text-xs text-neutral-600">Sin #tags aún</div>';
     }
 
-    function getQuickSymbolIcon(type) {
-      if (type === 'task') return `<span class="w-2 h-2 rounded-full bg-white inline-block"></span>`;
-      if (type === 'note') return `<span class="text-neutral-300 font-bold text-sm leading-none">—</span>`;
-      if (type === 'event') return `<span class="w-2.5 h-2.5 rounded-full border border-white inline-block"></span>`;
-      if (type === 'page') return `<svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>`;
-      return `<span class="w-2 h-2 rounded-full bg-white inline-block"></span>`;
-    }
+    function renderHeader() {
+      const sub = document.getElementById('headerSubtitle');
+      const title = document.getElementById('headerTitle');
+      const dateNav = document.getElementById('dateNavGroup');
+      const yearModes = document.getElementById('yearModeControls');
 
-    function renderQuickInlineComposer(opts = {}) {
-      const presetDate = opts.presetDate !== undefined ? opts.presetDate : (ui.route === 'journal' && ui.timeScale === 'day' ? ui.selectedDate : '');
-      const presetCollection = opts.presetCollection || '';
-      const presetWeek = opts.presetWeek || '';
-      const presetMonth = opts.presetMonth || '';
-      const presetYear = opts.presetYear || '';
-      const compact = !!opts.compact;
-      const placeholder = opts.placeholder || 'Escribe aquí, pega imagen (Ctrl+V) o usa / y @...';
+      dateNav.classList.add('hidden');
+      yearModes.classList.add('hidden');
+      yearModes.classList.remove('flex');
 
-      return `
-        <form onsubmit="event.preventDefault(); submitQuickInlineEntry()" class="relative bg-[#171717] rounded-2xl ${compact ? 'px-3 py-2' : 'px-3.5 py-2.5'} transition">
-          <div class="flex items-center gap-2.5">
-            <button type="button" id="quickTypeCycleBtn" onpointerdown="event.preventDefault(); cycleQuickComposerType()" title="Cambiar tipo (Tarea, Nota, Evento, Hoja)" class="w-7 h-7 rounded-xl bg-[#222222] hover:bg-neutral-700 flex items-center justify-center shrink-0 transition">
-              ${getQuickSymbolIcon(quickComposerType)}
-            </button>
-            <input id="quickInlineInput" type="text" enterkeyhint="next" value="${escapeHtml(quickComposerText)}"
-              data-preset-date="${presetDate}" data-preset-col="${presetCollection}"
-              data-preset-week="${presetWeek}" data-preset-month="${presetMonth}" data-preset-year="${presetYear}"
-              oninput="handleQuickInlineInput(event)"
-              onkeydown="handleQuickInlineKeydown(event)"
-              onpaste="handleQuickInlinePaste(event)"
-              placeholder="${escapeHtml(placeholder)}"
-              class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none min-w-0" />
-            <button type="button" onpointerdown="event.preventDefault(); triggerImagePicker({ mode: 'newEntry', date: '${presetDate}', collectionId: '${presetCollection}', weekScope: '${presetWeek}', monthScope: '${presetMonth}', yearScope: '${presetYear}' })" title="Adjuntar imagen" class="w-7 h-7 rounded-xl hover:bg-neutral-800 flex items-center justify-center text-neutral-400 hover:text-white transition shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
-            </button>
-            <button type="button" id="quickPriorityBtn" onpointerdown="event.preventDefault(); toggleQuickComposerPriority()" title="Marcar importante (!)" class="w-7 h-7 rounded-xl ${quickComposerPriority ? 'bg-amber-400 text-neutral-950 font-bold' : 'hover:bg-neutral-800 text-neutral-400'} flex items-center justify-center text-xs transition shrink-0">!</button>
-          </div>
-          <div id="quickSlashDropdown" class="hidden mt-2 bg-[#1e1e1e] rounded-2xl p-1.5 shadow-2xl space-y-0.5 z-30"></div>
-        </form>
-      `;
-    }
-
-    function cycleQuickComposerType() {
-      const order = ['task', 'note', 'event', 'page'];
-      quickComposerType = order[(order.indexOf(quickComposerType) + 1) % order.length];
-      const btn = document.getElementById('quickTypeCycleBtn');
-      const inp = document.getElementById('quickInlineInput');
-      if (btn) btn.innerHTML = getQuickSymbolIcon(quickComposerType);
-      if (inp) inp.focus({ preventScroll: true });
-    }
-
-    function toggleQuickComposerPriority() {
-      quickComposerPriority = !quickComposerPriority;
-      const btn = document.getElementById('quickPriorityBtn');
-      const inp = document.getElementById('quickInlineInput');
-      if (btn) {
-        btn.className = `w-7 h-7 rounded-xl ${quickComposerPriority ? 'bg-amber-400 text-neutral-950 font-bold' : 'hover:bg-neutral-800 text-neutral-400'} flex items-center justify-center text-xs transition shrink-0`;
-      }
-      if (inp) inp.focus({ preventScroll: true });
-    }
-
-    function focusQuickComposer() {
-      const inp = document.getElementById('quickInlineInput');
-      if (inp) {
-        inp.focus();
-        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
-    }
-
-    function handleQuickInlineInput(ev) {
-      quickComposerText = ev.target.value;
-      const dd = document.getElementById('quickSlashDropdown');
-      if (!dd) return;
-      const slashMatch = quickComposerText.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúñ]*)$/);
-      const mentionMatch = quickComposerText.match(/(?:^|\s)@([a-zA-Z0-9_áéíóúñ]*)$/);
-      if (slashMatch) {
-        const q = slashMatch[1].toLowerCase();
-        const items = [
-          { kind: 'type', value: 'task', label: '• Tarea', desc: 'Elemento accionable' },
-          { kind: 'type', value: 'note', label: '— Nota', desc: 'Apunte o idea rápida' },
-          { kind: 'type', value: 'event', label: '○ Evento', desc: 'Cita o hito' },
-          { kind: 'type', value: 'page', label: '📄 Hoja', desc: 'Documento tipo Anytype' },
-          { kind: 'image', value: 'image', label: '🖼 Imagen', desc: 'Subir o pegar imagen' }
-        ].filter(it => it.label.toLowerCase().includes(q) || it.value.includes(q));
-        quickSlashMenu = { items, selectedIdx: 0 };
-        renderQuickDropdown();
-      } else if (mentionMatch) {
-        const q = mentionMatch[1].toLowerCase();
-        const items = state.collections
-          .filter(c => c.name.toLowerCase().includes(q))
-          .map(c => ({ kind: 'mention', value: c.name.replace(/\s+/g, ''), label: `@${c.name}`, desc: getCollectionPath(c.id) }));
-        quickSlashMenu = { items, selectedIdx: 0 };
-        renderQuickDropdown();
-      } else {
-        quickSlashMenu = { items: [], selectedIdx: 0 };
-        dd.classList.add('hidden');
-      }
-    }
-
-    function renderQuickDropdown() {
-      const dd = document.getElementById('quickSlashDropdown');
-      if (!dd) return;
-      if (!quickSlashMenu.items.length) {
-        dd.classList.add('hidden');
-        return;
-      }
-      dd.classList.remove('hidden');
-      dd.innerHTML = quickSlashMenu.items.map((item, idx) => `
-        <button type="button" onpointerdown="event.preventDefault(); applyQuickDropdownItem(${idx})"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs ${idx === quickSlashMenu.selectedIdx ? 'bg-neutral-800 text-white' : 'text-neutral-300 hover:bg-neutral-800/60'}">
-          <span class="font-medium">${escapeHtml(item.label)}</span>
-          <span class="text-[11px] text-neutral-500">${escapeHtml(item.desc)}</span>
-        </button>
-      `).join('');
-    }
-
-    function applyQuickDropdownItem(idx) {
-      const item = quickSlashMenu.items[idx];
-      const inp = document.getElementById('quickInlineInput');
-      if (!item || !inp) return;
-      if (item.kind === 'type') {
-        quickComposerType = item.value;
-        quickComposerText = quickComposerText.replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúñ]*$/, '').trimStart();
-        inp.value = quickComposerText;
-        const btn = document.getElementById('quickTypeCycleBtn');
-        if (btn) btn.innerHTML = getQuickSymbolIcon(quickComposerType);
-      } else if (item.kind === 'image') {
-        quickComposerText = quickComposerText.replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúñ]*$/, '').trimStart();
-        inp.value = quickComposerText;
-        triggerImagePicker({
-          mode: 'newEntry',
-          date: inp.dataset.presetDate || '',
-          collectionId: inp.dataset.presetCol || '',
-          weekScope: inp.dataset.presetWeek || '',
-          monthScope: inp.dataset.presetMonth || '',
-          yearScope: inp.dataset.presetYear || ''
-        });
-      } else if (item.kind === 'mention') {
-        quickComposerText = quickComposerText.replace(/(?:^|\s)@[^\s]*$/, ` @${item.value} `).trimStart();
-        inp.value = quickComposerText;
-      }
-      quickSlashMenu = { items: [], selectedIdx: 0 };
-      const dd = document.getElementById('quickSlashDropdown');
-      if (dd) dd.classList.add('hidden');
-      inp.focus({ preventScroll: true });
-    }
-
-    function handleQuickInlineKeydown(ev) {
-      if (quickSlashMenu.items.length > 0) {
-        if (ev.key === 'ArrowDown') {
-          ev.preventDefault();
-          quickSlashMenu.selectedIdx = (quickSlashMenu.selectedIdx + 1) % quickSlashMenu.items.length;
-          renderQuickDropdown();
-          return;
-        }
-        if (ev.key === 'ArrowUp') {
-          ev.preventDefault();
-          quickSlashMenu.selectedIdx = (quickSlashMenu.selectedIdx - 1 + quickSlashMenu.items.length) % quickSlashMenu.items.length;
-          renderQuickDropdown();
-          return;
-        }
-        if (ev.key === 'Enter' || ev.key === 'Tab') {
-          ev.preventDefault();
-          applyQuickDropdownItem(quickSlashMenu.selectedIdx);
-          return;
-        }
-      }
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        submitQuickInlineEntry();
-      }
-    }
-
-    function handleQuickInlinePaste(ev) {
-      const items = ev.clipboardData && ev.clipboardData.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type && item.type.startsWith('image/')) {
-          ev.preventDefault();
-          const file = item.getAsFile();
-          const inp = ev.target;
-          readImageFile(file, (dataUrl) => {
-            createImageEntry(dataUrl, {
-              date: inp.dataset.presetDate || '',
-              collectionId: inp.dataset.presetCol || '',
-              weekScope: inp.dataset.presetWeek || '',
-              monthScope: inp.dataset.presetMonth || '',
-              yearScope: inp.dataset.presetYear || ''
-            });
+      if (currentView === 'scale') {
+        dateNav.classList.remove('hidden');
+        const d = parseIsoDate(currentDate);
+        const todayIso = toIsoDate(new Date());
+        if (currentScale === 'day') {
+          sub.textContent = `${DAYS_SHORT_ES[d.getDay()]} · ${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)} ${d.getFullYear()}`;
+          title.textContent = currentDate === todayIso ? 'Hoy' : `${d.getDate()} de ${MONTHS_ES[d.getMonth()]}`;
+        } else if (currentScale === 'week') {
+          const mon = parseIsoDate(getMondayIso(currentDate));
+          const sun = parseIsoDate(addDays(getMondayIso(currentDate), 6));
+          sub.textContent = `SEMANA · ${mon.getFullYear()}`;
+          title.textContent = `${mon.getDate()} ${MONTHS_ES[mon.getMonth()].slice(0,3)} – ${sun.getDate()} ${MONTHS_ES[sun.getMonth()].slice(0,3)}`;
+        } else if (currentScale === 'month') {
+          sub.textContent = `MES · ${d.getFullYear()}`;
+          title.textContent = MONTHS_ES[d.getMonth()];
+        } else if (currentScale === 'year') {
+          sub.textContent = 'REGISTRO ANUAL';
+          title.textContent = String(d.getFullYear());
+          yearModes.classList.remove('hidden');
+          yearModes.classList.add('flex');
+          ['chrono','goals','calendar'].forEach(m => {
+            const btn = document.getElementById(`yearMode${m.charAt(0).toUpperCase() + m.slice(1)}Btn`);
+            if (btn) {
+              btn.className = yearViewMode === m
+                ? 'w-7 h-7 rounded-lg flex items-center justify-center bg-neutral-100 text-neutral-950 transition'
+                : 'w-7 h-7 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white transition';
+            }
           });
-          return;
         }
+      } else if (currentView === 'inbox') {
+        sub.textContent = 'CAPTURA RÁPIDA';
+        title.textContent = 'Bandeja de entrada';
+      } else if (currentView === 'habits') {
+        sub.textContent = 'SEGUIMIENTO DIARIO';
+        title.textContent = 'Hábitos';
+      } else if (currentView === 'graph') {
+        sub.textContent = 'CONEXIONES DE CONOCIMIENTO';
+        title.textContent = 'Grafo';
+      } else if (currentView === 'collection') {
+        const col = state.collections.find(c => c.id === activeCollectionId);
+        sub.textContent = 'COLECCIÓN';
+        title.textContent = col ? col.name : 'Colección';
+      } else if (currentView === 'tag') {
+        sub.textContent = 'ETIQUETA';
+        title.textContent = activeTag || '#tag';
+      } else if (currentView === 'page') {
+        const pg = state.entries.find(e => e.id === activePageId);
+        sub.textContent = 'HOJA';
+        title.textContent = pg ? (pg.text || 'Sin título') : 'Hoja';
+      } else if (currentView === 'trash') {
+        sub.textContent = 'ELEMENTOS ELIMINADOS';
+        title.textContent = 'Papelera';
       }
     }
 
-    function submitQuickInlineEntry() {
-      const inp = document.getElementById('quickInlineInput');
-      if (!inp) return;
-      const raw = inp.value.trim();
-      if (!raw) return;
-
-      const { tags, mentions } = extractTagsAndMentions(raw);
-      let collectionId = inp.dataset.presetCol || null;
-      if (!collectionId && mentions.length > 0) {
-        const matched = findCollectionByName(mentions[0]);
-        if (matched) collectionId = matched.id;
-      }
-
-      const newEntry = {
-        id: uid('ent'),
-        type: quickComposerType,
-        title: raw,
-        description: '',
-        date: inp.dataset.presetDate || '',
-        weekScope: inp.dataset.presetWeek || '',
-        monthScope: inp.dataset.presetMonth || '',
-        yearScope: inp.dataset.presetYear || '',
-        collectionId,
-        tags,
-        priority: quickComposerPriority ? 'high' : 'normal',
-        done: false,
-        indent: 0,
-        collapsed: false,
-        weekExpanded: false,
-        image: null,
-        blocks: quickComposerType === 'page' ? [{ id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false }] : [],
-        deleted: false,
-        createdAt: Date.now()
-      };
-
-      state.entries.push(newEntry);
-      quickComposerText = '';
-      quickComposerPriority = false;
-      keepQuickInputFocused = true;
-      saveState();
-
-      if (newEntry.type === 'page') {
-        keepQuickInputFocused = false;
-        openPage(newEntry.id);
-        return;
-      }
-      render();
-    }
-
-    function triggerImagePicker(target) {
-      pendingImageTarget = target;
-      const input = document.getElementById('hiddenImageInput');
-      input.value = '';
-      input.click();
-    }
-
-    function handleHiddenImageFile(ev) {
-      const file = ev.target.files && ev.target.files[0];
-      if (!file || !pendingImageTarget) return;
-      readImageFile(file, (dataUrl) => {
-        if (pendingImageTarget.mode === 'newEntry') {
-          createImageEntry(dataUrl, pendingImageTarget);
-        } else if (pendingImageTarget.mode === 'entryDetail') {
-          const ent = state.entries.find(e => e.id === pendingImageTarget.entryId);
-          if (ent) {
-            ent.image = dataUrl;
-            saveState();
-            render();
-          }
-        } else if (pendingImageTarget.mode === 'pageBlock') {
-          const page = state.entries.find(e => e.id === ui.activePageId);
-          if (page) {
-            let imgIdx = -1;
-            const blk = page.blocks.find(b => b.id === pendingImageTarget.blockId);
-            if (blk) {
-              blk.type = 'image';
-              blk.image = dataUrl;
-              imgIdx = page.blocks.findIndex(b => b.id === blk.id);
-            } else {
-              page.blocks.push({ id: uid('blk'), type: 'image', text: '', html: '', image: dataUrl, indent: 0, checked: false });
-              imgIdx = page.blocks.length - 1;
-            }
-            const nextBlk = page.blocks[imgIdx + 1];
-            let targetFocusId = nextBlk && nextBlk.type === 'paragraph' ? nextBlk.id : null;
-            if (!targetFocusId) {
-              const newPara = { id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false };
-              page.blocks.splice(imgIdx + 1, 0, newPara);
-              targetFocusId = newPara.id;
-            }
-            focusedBlockId = targetFocusId;
-            saveState();
-            renderMainBody();
-            setTimeout(() => {
-              const el = document.querySelector(`[data-block-id="${targetFocusId}"]`);
-              if (el) el.focus({ preventScroll: true });
-            }, 20);
-          }
-        }
-        pendingImageTarget = null;
-      });
-    }
-
-    function readImageFile(file, cb) {
-      const reader = new FileReader();
-      reader.onload = (e) => cb(e.target.result);
-      reader.readAsDataURL(file);
-    }
-
-    function createImageEntry(dataUrl, opts = {}) {
-      const ent = {
-        id: uid('ent'),
-        type: 'image',
-        title: '',
-        description: '',
-        date: opts.date || '',
-        weekScope: opts.weekScope || '',
-        monthScope: opts.monthScope || '',
-        yearScope: opts.yearScope || '',
-        collectionId: opts.collectionId || null,
-        tags: [],
-        priority: 'normal',
-        done: false,
-        indent: 0,
-        collapsed: false,
-        weekExpanded: false,
-        image: dataUrl,
-        blocks: [],
-        deleted: false,
-        createdAt: Date.now()
-      };
-      state.entries.push(ent);
-      saveState();
-      render();
-      showToast('Imagen añadida');
-    }
-
-    function getScopedEntriesWithNested(predicate) {
-      const result = [];
-      let parentIncluded = false;
-      state.entries.forEach(e => {
-        if (e.deleted) {
-          parentIncluded = false;
-          return;
-        }
-        const isNested = (e.indent || 0) > 0;
-        if (!isNested) {
-          if (predicate(e)) {
-            result.push(e);
-            parentIncluded = true;
-          } else {
-            parentIncluded = false;
-          }
-        } else {
-          if (parentIncluded || predicate(e)) {
-            result.push(e);
-          }
-        }
-      });
-      return result;
-    }
-
-    function applyEntryFilters(list) {
-      const q = ui.searchQuery.trim().toLowerCase();
-      return list.filter(e => {
-        if (ui.filterType !== 'all' && e.type !== ui.filterType) return false;
-        if (ui.filterUrgent && e.priority !== 'high') return false;
-        if (q) {
-          const hay = `${e.title || ''} ${e.description || ''} ${(e.tags || []).join(' ')} ${getCollectionPath(e.collectionId)}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-    }
-
-    function renderEntryList(entries, opts = {}) {
-      let parentCollapsed = false;
-      return entries.map((entry, idx) => {
-        const isNested = (entry.indent || 0) > 0;
-        const nextEntry = entries[idx + 1];
-        const hasChildren = !isNested && nextEntry && (nextEntry.indent || 0) > 0;
-        const isCollapsed = opts.defaultCollapsedNested ? (entry.weekExpanded !== true) : !!entry.collapsed;
-
-        if (!isNested) {
-          parentCollapsed = hasChildren ? isCollapsed : false;
-        } else if (parentCollapsed) {
-          return '';
-        }
-
-        return renderEntryRow(entry, {
-          ...opts,
-          hasChildren,
-          effectiveCollapsed: isCollapsed
-        });
-      }).join('');
-    }
-
-    function renderEntryRow(entry, opts = {}) {
-      const isNested = (entry.indent || 0) > 0;
-      const colPath = getCollectionPath(entry.collectionId);
-      const isOverdue = opts.showDate && entry.date && entry.date < toIsoDate(new Date()) && !entry.done;
-
+    function renderQuickComposer(defaultDate = null, defaultColId = null) {
+      const colObj = state.collections.find(c => c.id === (composerCollectionId || defaultColId));
       return `
-        <div data-entry-id="${entry.id}" draggable="true"
-          ondragstart="handleEntryDragStart(event, '${entry.id}')"
-          ondragover="handleEntryDragOver(event)"
-          ondragleave="handleEntryDragLeave(event)"
-          ondrop="handleEntryDrop(event, '${entry.id}')"
-          class="group relative flex items-start gap-2 ${isNested ? 'ml-6 pl-3 nested-guide py-1.5' : 'py-2 px-2'} rounded-xl hover:bg-[#191919] transition">
-          
-          <!-- Tirador drag & drop -->
-          <span title="Arrastra para mover arriba, dentro o abajo" class="mt-1 cursor-grab active:cursor-grabbing text-neutral-600 opacity-60 sm:opacity-0 group-hover:opacity-100 transition select-none text-xs">⋮⋮</span>
-
-          <!-- Flecha plegar/desplegar hijos -->
-          ${opts.hasChildren ? `
-            <button type="button" onclick="event.stopPropagation(); ${opts.defaultCollapsedNested ? `toggleWeekEntryExpand('${entry.id}')` : `toggleEntryCollapse('${entry.id}')`}"
-              class="mt-1 w-4 h-4 flex items-center justify-center text-neutral-400 hover:text-white text-xs shrink-0">
-              ${opts.effectiveCollapsed ? '▸' : '▾'}
+        <div class="bg-[#181818] rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="cycleComposerBulletType()" title="Cambiar tipo (• Tarea, — Nota, ○ Evento)"
+              class="w-7 h-7 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 text-sm font-bold flex items-center justify-center shrink-0">
+              ${composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•'}
             </button>
-          ` : ''}
-
-          <!-- Símbolo / Checkbox -->
-          ${entry.type !== 'image' ? `
-            <button type="button" onclick="event.stopPropagation(); handleEntrySymbolClick('${entry.id}')"
-              class="mt-1 w-5 h-5 rounded-lg flex items-center justify-center hover:bg-neutral-800 shrink-0 transition">
-              ${getEntryTypeSymbol(entry.type, entry.done)}
+            <input id="quickComposerInput" type="text"
+              onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}'); }"
+              onpaste="handleComposerPaste(event)"
+              placeholder="Escribe aquí, pega imagen (Ctrl+V) o usa #tag..."
+              class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none">
+            <button type="button" onclick="triggerImageUpload('composer')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
             </button>
+            <button type="button" onclick="toggleComposerUrgent()" title="Urgente"
+              class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 transition ${composerUrgent ? 'bg-amber-400 text-neutral-950' : 'hover:bg-neutral-800 text-neutral-400'}">!</button>
+          </div>
+          ${composerPendingImage ? `
+            <div class="relative inline-block">
+              <img src="${composerPendingImage}" class="max-h-28 rounded-xl">
+              <button onclick="composerPendingImage=null; renderMainBody();" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white text-xs">✕</button>
+            </div>
           ` : ''}
-
-          <!-- Contenido -->
-          <div class="flex-1 min-w-0">
-            ${entry.type === 'image' && entry.image ? `
-              <img src="${entry.image}" alt="Imagen" onclick="event.stopPropagation(); openImageLightbox('${entry.image}')"
-                class="max-h-72 rounded-xl object-contain cursor-zoom-in bg-[#161616]" />
-            ` : `
-              <div onclick="openEntryOrPage('${entry.id}')" class="cursor-pointer text-sm ${entry.done ? 'line-through text-neutral-500' : 'text-neutral-100'} break-words">
-                ${entry.priority === 'high' ? '<span class="text-amber-400 font-bold mr-1">!</span>' : ''}
-                ${formatEntryText(entry.title)}
-              </div>
-              ${entry.image ? `
-                <img src="${entry.image}" alt="Adjunto" onclick="event.stopPropagation(); openImageLightbox('${entry.image}')"
-                  class="mt-2 max-h-64 rounded-xl object-contain cursor-zoom-in bg-[#161616]" />
-              ` : ''}
-            `}
-
-            ${(colPath || isOverdue || entry.repeat) ? `
-              <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
-                ${colPath ? `<span>${escapeHtml(colPath)}</span>` : ''}
-                ${isOverdue ? `<span class="text-red-400">Vencida · ${entry.date}</span>` : ''}
-                ${entry.repeat && entry.repeat !== 'none' ? `<span>↻ ${entry.repeat}</span>` : ''}
-              </div>
-            ` : ''}
-          </div>
-
-          <!-- Acciones rápidas -->
-          <div class="flex items-center gap-1 opacity-75 sm:opacity-0 group-hover:opacity-100 transition shrink-0">
-            <button type="button" onclick="event.stopPropagation(); toggleEntryIndent('${entry.id}')" title="Anidar / Desanidar" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-white text-xs">${isNested ? '←' : '→'}</button>
-            <button type="button" onclick="event.stopPropagation(); openEntryDetail('${entry.id}')" title="Ver detalle y propiedades" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-white text-sm">⋮</button>
-          </div>
-        </div>
-      `;
-    }
-
-    function clearEntryDragIndicators() {
-      document.querySelectorAll('[data-entry-id]').forEach(el => {
-        el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
-      });
-    }
-
-    function handleEntryDragStart(ev, id) {
-      draggedEntryId = id;
-      draggedEntryDropPos = 'after';
-      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
-    }
-
-    function handleEntryDragOver(ev) {
-      ev.preventDefault();
-      const row = ev.currentTarget;
-      if (!draggedEntryId || row.dataset.entryId === draggedEntryId) return;
-      const rect = row.getBoundingClientRect();
-      const relY = (ev.clientY - rect.top) / (rect.height || 1);
-      clearEntryDragIndicators();
-      if (relY < 0.25) {
-        draggedEntryDropPos = 'before';
-        row.classList.add('drag-drop-before');
-      } else if (relY > 0.75) {
-        draggedEntryDropPos = 'after';
-        row.classList.add('drag-drop-after');
-      } else {
-        draggedEntryDropPos = 'inside';
-        row.classList.add('drag-drop-inside');
-      }
-    }
-
-    function handleEntryDragLeave(ev) {
-      ev.currentTarget.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
-    }
-
-    function handleEntryDrop(ev, targetId) {
-      ev.preventDefault();
-      clearEntryDragIndicators();
-      if (!draggedEntryId || draggedEntryId === targetId) return;
-      const fromIdx = state.entries.findIndex(e => e.id === draggedEntryId);
-      const targetIdx = state.entries.findIndex(e => e.id === targetId);
-      if (fromIdx < 0 || targetIdx < 0) return;
-
-      const [moved] = state.entries.splice(fromIdx, 1);
-      const newTargetIdx = state.entries.findIndex(e => e.id === targetId);
-      const target = state.entries[newTargetIdx];
-
-      if (draggedEntryDropPos === 'inside') {
-        moved.indent = 1;
-        moved.date = target.date;
-        moved.collectionId = target.collectionId;
-        target.collapsed = false;
-        state.entries.splice(newTargetIdx + 1, 0, moved);
-      } else if (draggedEntryDropPos === 'before') {
-        moved.indent = target.indent || 0;
-        state.entries.splice(newTargetIdx, 0, moved);
-      } else {
-        moved.indent = target.indent || 0;
-        state.entries.splice(newTargetIdx + 1, 0, moved);
-      }
-      draggedEntryId = null;
-      saveState();
-      render();
-    }
-
-    function handleEntrySymbolClick(id) {
-      const e = state.entries.find(x => x.id === id);
-      if (!e) return;
-      if (e.type === 'page') {
-        openPage(e.id);
-        return;
-      }
-      e.done = !e.done;
-      saveState();
-      render();
-    }
-
-    function openEntryOrPage(id) {
-      const e = state.entries.find(x => x.id === id);
-      if (!e) return;
-      if (e.type === 'page') openPage(e.id);
-      else openEntryDetail(e.id);
-    }
-
-    function toggleEntryCollapse(id) {
-      const e = state.entries.find(x => x.id === id);
-      if (!e) return;
-      e.collapsed = !e.collapsed;
-      saveState();
-      renderMainBody();
-    }
-
-    function toggleWeekEntryExpand(id) {
-      const e = state.entries.find(x => x.id === id);
-      if (!e) return;
-      e.weekExpanded = !e.weekExpanded;
-      renderMainBody();
-    }
-
-    function toggleEntryIndent(id) {
-      const idx = state.entries.findIndex(x => x.id === id);
-      if (idx < 0) return;
-      const e = state.entries[idx];
-      e.indent = (e.indent || 0) > 0 ? 0 : 1;
-      if (e.indent === 1 && idx > 0) {
-        const prev = state.entries[idx - 1];
-        prev.collapsed = false;
-        e.collectionId = prev.collectionId;
-      }
-      saveState();
-      renderMainBody();
-    }
-
-    function openPage(pageId) {
-      const page = state.entries.find(e => e.id === pageId);
-      if (!page) return;
-      if (!Array.isArray(page.blocks) || page.blocks.length === 0) {
-        page.blocks = [{ id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false }];
-      }
-      focusedBlockId = page.blocks[0].id;
-      navigate('page', pageId);
-      setTimeout(() => {
-        const el = document.querySelector(`[data-block-id="${focusedBlockId}"]`);
-        if (el) el.focus();
-      }, 25);
-    }
-
-    function openEntryDetail(entryId) {
-      navigate('entryDetail', entryId);
-    }
-
-    function goBackFromDetail() {
-      const prev = ui.navStack.length > 0
-        ? ui.navStack.pop()
-        : (ui.previousRoute || { route: 'journal', timeScale: 'day' });
-      ui.route = prev.route;
-      ui.timeScale = prev.timeScale || 'day';
-      ui.activeCollectionId = prev.activeCollectionId || null;
-      ui.activeTag = prev.activeTag || null;
-      ui.activePageId = prev.activePageId || null;
-      render();
-    }
-
-    function renderJournalDayView() {
-      const dateIso = ui.selectedDate;
-      const todayIso = toIsoDate(new Date());
-      const overdue = dateIso === todayIso
-        ? applyEntryFilters(getScopedEntriesWithNested(e => e.date && e.date < todayIso && e.type === 'task' && !e.done))
-        : [];
-      const dayEntries = applyEntryFilters(getScopedEntriesWithNested(e => e.date === dateIso));
-      const refl = state.reflections[dateIso] || { mind: '', priority: '' };
-
-      return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-8 space-y-4">
-            ${overdue.length ? `
-              <div class="bg-[#161616] rounded-3xl p-4 space-y-2">
-                <div class="text-[11px] font-semibold uppercase tracking-wider text-red-400 px-2">Pendientes atrasadas (${overdue.length})</div>
-                ${renderEntryList(overdue, { showDate: true })}
-              </div>
-            ` : ''}
-
-            ${dayEntries.length ? `
-              <div class="space-y-1">${renderEntryList(dayEntries)}</div>
-            ` : ''}
-
-            ${renderQuickInlineComposer({ presetDate: dateIso })}
-
-            ${!dayEntries.length ? `
-              <p class="text-center text-xs text-neutral-500 pt-2">Escribe arriba o pega una imagen con Ctrl+V.</p>
-            ` : ''}
-          </div>
-
-          <div class="lg:col-span-4 bg-[#161616] rounded-3xl p-5 space-y-4">
-            <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Preguntas de reflexión</div>
-            <div class="space-y-1.5">
-              <label class="text-xs text-neutral-400">¿Qué tengo en mente?</label>
-              <textarea rows="3" oninput="saveReflection('${dateIso}', 'mind', this.value)" placeholder="Escribe algo..."
-                class="w-full bg-[#1d1d1d] rounded-2xl p-3 text-sm text-neutral-100 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(refl.mind)}</textarea>
-            </div>
-            <div class="space-y-1.5">
-              <label class="text-xs text-neutral-400">¿Cuál es mi prioridad hoy?</label>
-              <input type="text" value="${escapeHtml(refl.priority)}" oninput="saveReflection('${dateIso}', 'priority', this.value)" placeholder="Prioridad principal..."
-                class="w-full bg-[#1d1d1d] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-100 placeholder-neutral-600 focus:outline-none" />
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function saveReflection(dateIso, field, val) {
-      if (!state.reflections[dateIso]) state.reflections[dateIso] = { mind: '', priority: '' };
-      state.reflections[dateIso][field] = val;
-      saveState();
-    }
-
-    function renderJournalWeekView() {
-      const mondayIso = getMondayIso(ui.selectedDate);
-      const sundayIso = addDays(mondayIso, 6);
-      const todayIso = toIsoDate(new Date());
-      const days = Array.from({ length: 7 }, (_, i) => addDays(mondayIso, i));
-      const weekGoals = applyEntryFilters(getScopedEntriesWithNested(e => e.weekScope === mondayIso));
-
-      return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-7 space-y-3">
-            <div class="text-xs text-neutral-500 px-1">${parseIsoDate(mondayIso).getDate()} ${MONTHS_ES[parseIsoDate(mondayIso).getMonth()].slice(0,3).toLowerCase()} – ${parseIsoDate(sundayIso).getDate()} ${MONTHS_ES[parseIsoDate(sundayIso).getMonth()].slice(0,3).toLowerCase()}</div>
-            ${days.map(dIso => {
-              const dObj = parseIsoDate(dIso);
-              const isToday = dIso === todayIso;
-              const items = applyEntryFilters(getScopedEntriesWithNested(e => e.date === dIso));
-              return `
-                <div class="py-2.5 px-2 rounded-2xl hover:bg-[#151515] transition">
-                  <div class="flex items-center justify-between mb-1">
-                    <button type="button" onclick="ui.selectedDate='${dIso}'; setTimeScale('day')" class="flex items-center gap-2 text-left">
-                      <span class="text-[11px] uppercase tracking-wider text-neutral-500 w-7">${DAYS_SHORT_ES[dObj.getDay()]}</span>
-                      <span class="${isToday ? 'bg-neutral-100 text-neutral-950 font-bold text-xs px-1.5 py-0.5 rounded-full' : 'text-sm font-semibold text-neutral-200'}">${dObj.getDate()}</span>
-                    </button>
-                    <button type="button" onclick="ui.selectedDate='${dIso}'; setTimeScale('day')" class="text-xs text-neutral-500 hover:text-white">+ Añadir</button>
-                  </div>
-                  ${items.length ? `<div class="pl-6 space-y-0.5">${renderEntryList(items, { defaultCollapsedNested: true })}</div>` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          <div class="lg:col-span-5 bg-[#161616] rounded-3xl p-5 space-y-3">
-            <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Toda la semana · Objetivos y tareas</div>
-            ${weekGoals.length ? `<div class="space-y-1">${renderEntryList(weekGoals)}</div>` : ''}
-            ${renderQuickInlineComposer({ presetWeek: mondayIso, compact: true, placeholder: 'Añadir objetivo o tarea para toda esta semana...' })}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderJournalMonthView() {
-      const ref = parseIsoDate(ui.selectedDate);
-      const y = ref.getFullYear();
-      const m = ref.getMonth();
-      const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
-      const daysInMonth = new Date(y, m + 1, 0).getDate();
-      const todayIso = toIsoDate(new Date());
-      const monthGoals = applyEntryFilters(getScopedEntriesWithNested(e => e.monthScope === monthKey));
-
-      const rows = Array.from({ length: daysInMonth }, (_, i) => {
-        const dayNum = i + 1;
-        const dIso = `${monthKey}-${String(dayNum).padStart(2, '0')}`;
-        const dObj = parseIsoDate(dIso);
-        const isToday = dIso === todayIso;
-        const items = applyEntryFilters(state.entries.filter(e => !e.deleted && (e.indent || 0) === 0 && e.date === dIso));
-        return `
-          <div onclick="ui.selectedDate='${dIso}'; setTimeScale('day')" class="flex items-center gap-3 py-1.5 px-2.5 rounded-xl hover:bg-[#191919] cursor-pointer transition">
-            <span class="${isToday ? 'bg-neutral-100 text-neutral-950 font-bold px-1.5 py-0.5 rounded-full text-xs' : 'text-xs text-neutral-400 w-6'}">${dayNum}</span>
-            <span class="text-[11px] uppercase text-neutral-600 w-4">${DAYS_SHORT_ES[dObj.getDay()][0]}</span>
-            <div class="flex-1 min-w-0 truncate text-xs text-neutral-300">
-              ${items.map(it => `<span class="mr-3">• ${escapeHtml(it.title || 'Imagen')}</span>`).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-7 space-y-0.5">${rows}</div>
-          <div class="lg:col-span-5 bg-[#161616] rounded-3xl p-5 space-y-3">
-            <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Todo el mes · Objetivos y tareas</div>
-            ${monthGoals.length ? `<div class="space-y-1">${renderEntryList(monthGoals)}</div>` : ''}
-            ${renderQuickInlineComposer({ presetMonth: monthKey, compact: true, placeholder: 'Añadir objetivo o tarea para este mes...' })}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderJournalYearView() {
-      const y = parseIsoDate(ui.selectedDate).getFullYear();
-      const yearKey = String(y);
-      const todayIso = toIsoDate(new Date());
-      const yearGoals = applyEntryFilters(getScopedEntriesWithNested(e => e.yearScope === yearKey));
-
-      if (ui.yearViewMode === 'goals') {
-        return `
-          <div class="space-y-5">
-            <div class="bg-[#161616] rounded-3xl p-5 space-y-3">
-              <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Propósitos globales ${y}</div>
-              ${yearGoals.length ? `<div class="space-y-1">${renderEntryList(yearGoals)}</div>` : ''}
-              ${renderQuickInlineComposer({ presetYear: yearKey, compact: true, placeholder: `Añadir propósito anual ${y}...` })}
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              ${MONTHS_ES.map((mName, mIdx) => {
-                const mKey = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
-                const mGoals = state.entries.filter(e => !e.deleted && e.monthScope === mKey && (e.indent || 0) === 0);
-                return `
-                  <div onclick="ui.selectedDate='${mKey}-01'; setTimeScale('month')" class="bg-[#161616] hover:bg-[#1a1a1a] rounded-3xl p-4 cursor-pointer transition space-y-2.5">
-                    <div class="flex items-center justify-between">
-                      <span class="text-sm font-semibold text-white">${mName}</span>
-                      <span class="text-[11px] text-neutral-500">${mGoals.length}</span>
-                    </div>
-                    ${mGoals.length ? `
-                      <div class="space-y-1.5">
-                        ${mGoals.map(g => `
-                          <div class="flex items-center gap-2 text-xs ${g.done ? 'line-through text-neutral-500' : 'text-neutral-200'}">
-                            ${getEntryTypeSymbol(g.type, g.done)}
-                            <span class="truncate">${escapeHtml(g.title)}</span>
-                          </div>
-                        `).join('')}
-                      </div>
-                    ` : `<div class="text-xs text-neutral-600">Sin objetivos mensuales</div>`}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      }
-
-      if (ui.yearViewMode === 'calendar') {
-        return `
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${MONTHS_ES.map((mName, mIdx) => {
-              const firstDay = new Date(y, mIdx, 1).getDay();
-              const offset = firstDay === 0 ? 6 : firstDay - 1;
-              const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
-              let cells = Array(offset).fill('<div></div>').join('');
-              for (let d = 1; d <= daysInMonth; d++) {
-                const dIso = `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const hasItems = state.entries.some(e => !e.deleted && e.date === dIso);
-                const isToday = dIso === todayIso;
-                cells += `
-                  <button onclick="ui.selectedDate='${dIso}'; setTimeScale('day')"
-                    class="h-7 rounded-lg text-[11px] flex flex-col items-center justify-center ${isToday ? 'bg-neutral-100 text-neutral-950 font-bold' : hasItems ? 'bg-neutral-800 text-white font-semibold' : 'text-neutral-500 hover:bg-neutral-800/60'}">
-                    <span>${d}</span>
-                  </button>
-                `;
-              }
-              return `
-                <div class="bg-[#161616] rounded-3xl p-4 space-y-2">
-                  <div class="text-xs font-semibold text-neutral-200">${mName}</div>
-                  <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-neutral-600">
-                    <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
-                  </div>
-                  <div class="grid grid-cols-7 gap-1">${cells}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
-      }
-
-      return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-7 space-y-4">
-            ${MONTHS_ES.map((mName, mIdx) => {
-              const prefix = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
-              const items = state.entries.filter(e => !e.deleted && (e.indent || 0) === 0 && e.date && e.date.startsWith(prefix));
-              return `
-                <div class="py-2 px-2">
-                  <div onclick="ui.selectedDate='${prefix}-01'; setTimeScale('month')" class="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 hover:text-white cursor-pointer mb-1.5">${mName}</div>
-                  <div class="space-y-1 pl-2">
-                    ${items.map(it => `
-                      <div onclick="ui.selectedDate='${it.date}'; setTimeScale('day')" class="flex items-center gap-3 text-xs text-neutral-300 hover:text-white cursor-pointer py-0.5">
-                        <span class="text-neutral-500 w-5">${parseIsoDate(it.date).getDate()}</span>
-                        <span>• ${escapeHtml(it.title || 'Imagen')}</span>
-                      </div>
-                    `).join('')}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          <div class="lg:col-span-5 bg-[#161616] rounded-3xl p-5 space-y-3">
-            <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Todo el año · Propósitos y objetivos ${y}</div>
-            ${yearGoals.length ? `<div class="space-y-1">${renderEntryList(yearGoals)}</div>` : ''}
-            ${renderQuickInlineComposer({ presetYear: yearKey, compact: true, placeholder: `Añadir propósito u objetivo anual ${y}...` })}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderInboxView() {
-      const items = applyEntryFilters(getScopedEntriesWithNested(e => !e.date && !e.collectionId && !e.weekScope && !e.monthScope && !e.yearScope));
-      return `
-        <div class="max-w-3xl space-y-4">
-          ${items.length ? `<div class="space-y-1">${renderEntryList(items)}</div>` : `<p class="text-xs text-neutral-500 px-2">Bandeja de entrada vacía.</p>`}
-          ${renderQuickInlineComposer({ presetDate: '' })}
-        </div>
-      `;
-    }
-
-    function renderCollectionView() {
-      const col = state.collections.find(c => c.id === ui.activeCollectionId);
-      if (!col) return `<div class="text-sm text-neutral-500">Colección no encontrada.</div>`;
-      const colIds = getDescendantCollectionIds(col.id);
-      const items = applyEntryFilters(getScopedEntriesWithNested(e => e.collectionId && colIds.includes(e.collectionId)));
-      return `
-        <div class="max-w-3xl space-y-4">
-          ${items.length ? `<div class="space-y-1">${renderEntryList(items)}</div>` : `<p class="text-xs text-neutral-500 px-2">No hay registros en esta colección aún.</p>`}
-          ${renderQuickInlineComposer({ presetDate: '', presetCollection: col.id })}
-        </div>
-      `;
-    }
-
-    function renderTagView() {
-      const tag = ui.activeTag;
-      const items = applyEntryFilters(getScopedEntriesWithNested(e => Array.isArray(e.tags) && e.tags.includes(tag)));
-      return `
-        <div class="max-w-3xl space-y-4">
-          ${items.length ? `<div class="space-y-1">${renderEntryList(items)}</div>` : `<p class="text-xs text-neutral-500 px-2">Sin elementos con #${escapeHtml(tag)}.</p>`}
-          ${renderQuickInlineComposer({ presetDate: '' })}
-        </div>
-      `;
-    }
-
-    function renderPageEditorView() {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return `<div class="text-sm text-neutral-500">Hoja no encontrada.</div>`;
-      if (!Array.isArray(page.blocks) || page.blocks.length === 0) {
-        page.blocks = [{ id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false }];
-      }
-
-      const styleMap = {
-        h1: 'text-2xl font-bold text-white',
-        h2: 'text-xl font-bold text-white',
-        h3: 'text-lg font-semibold text-neutral-100',
-        h4: 'text-base font-semibold text-neutral-200',
-        h5: 'text-sm font-semibold uppercase tracking-wide text-neutral-300',
-        h6: 'text-xs font-semibold uppercase tracking-wider text-neutral-400',
-        paragraph: 'text-sm text-neutral-200 leading-relaxed',
-        todo: 'text-sm text-neutral-200',
-        bullet: 'text-sm text-neutral-200',
-        numbered: 'text-sm text-neutral-200'
-      };
-
-      const headingLevel = (t) => (/^h[1-6]$/.test(t) ? Number(t[1]) : 0);
-
-      let numberedCounter = 0;
-      let collapsedHeadingLevel = 0;
-
-      const blocksHtml = page.blocks.map(blk => {
-        const hLvl = headingLevel(blk.type);
-        if (hLvl > 0) {
-          if (collapsedHeadingLevel === 0 || hLvl <= collapsedHeadingLevel) {
-            collapsedHeadingLevel = blk.collapsed ? hLvl : 0;
-          } else {
-            return '';
-          }
-        } else if (collapsedHeadingLevel > 0) {
-          return '';
-        }
-
-        if (blk.type === 'numbered') numberedCounter++;
-        else numberedCounter = 0;
-
-        if (blk.type === 'divider') {
-          return `
-            <div class="py-3 flex items-center gap-2 group">
-              <hr class="flex-1 border-neutral-800" />
-              <button type="button" onclick="removePageBlock('${blk.id}')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-red-400">✕</button>
-            </div>
-          `;
-        }
-
-        if (blk.type === 'image' && blk.image) {
-          return `
-            <div class="py-2 group relative">
-              <img src="${blk.image}" alt="Bloque imagen" onclick="openImageLightbox('${blk.image}')" class="max-h-96 rounded-2xl object-contain cursor-zoom-in bg-[#161616]" />
-              <button type="button" onclick="removePageBlock('${blk.id}')" class="mt-1 text-xs text-neutral-500 hover:text-red-400">Eliminar imagen</button>
-            </div>
-          `;
-        }
-
-        let prefix = '';
-        if (hLvl > 0) {
-          prefix = `<button type="button" onpointerdown="event.preventDefault(); togglePageHeadingCollapse('${blk.id}')" title="Plegar / Desplegar sección" class="mt-1.5 w-4 h-4 flex items-center justify-center text-neutral-500 hover:text-white text-xs shrink-0">${blk.collapsed ? '▸' : '▾'}</button>`;
-        } else if (blk.type === 'todo') {
-          prefix = `<button type="button" onclick="togglePageTodo('${blk.id}')" class="mt-1 w-4 h-4 rounded flex items-center justify-center bg-[#222222] text-xs text-white shrink-0">${blk.checked ? '✓' : ''}</button>`;
-        } else if (blk.type === 'bullet') {
-          prefix = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-neutral-400 shrink-0"></span>`;
-        } else if (blk.type === 'numbered') {
-          prefix = `<span class="mt-0.5 text-xs text-neutral-400 font-medium w-4 shrink-0">${numberedCounter}.</span>`;
-        }
-
-        return `
-          <div class="flex items-start gap-2.5 py-1">
-            ${prefix}
-            <div contenteditable="true" data-block-id="${blk.id}" data-placeholder="Escribe aquí, usa / para bloques o @ para vincular..."
-              onfocus="focusedBlockId='${blk.id}'"
-              oninput="handlePageBlockInput(event, '${blk.id}')"
-              onkeydown="handlePageBlockKeydown(event, '${blk.id}')"
-              onpaste="handlePageBlockPaste(event, '${blk.id}')"
-              class="flex-1 focus:outline-none ${blk.checked ? 'line-through text-neutral-500' : ''} ${styleMap[blk.type] || styleMap.paragraph}">${blk.html || escapeHtml(blk.text || '')}</div>
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="max-w-3xl mx-auto space-y-5">
-          <!-- Cabecera fija de la hoja -->
-          <div class="sticky top-[64px] z-10 bg-[#111111]/95 backdrop-blur-md py-3 space-y-2">
-            <div class="flex items-center justify-between">
-              <button onclick="goBackFromDetail()" class="text-xs text-neutral-400 hover:text-white flex items-center gap-1.5">← Volver</button>
-              <button onclick="openEntryDetail('${page.id}')" class="text-xs text-neutral-400 hover:text-white px-2.5 py-1 rounded-xl hover:bg-neutral-800">Propiedades ⋮</button>
-            </div>
-            <input type="text" value="${escapeHtml(page.title)}" oninput="updatePageTitle('${page.id}', this.value)" placeholder="Título de la hoja..."
-              class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white focus:outline-none" />
-            <input type="text" value="${escapeHtml(page.description || '')}" oninput="updatePageDescription('${page.id}', this.value)" placeholder="Escribe una descripción o subtítulo de la hoja..."
-              class="w-full bg-transparent text-xs sm:text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none" />
-          </div>
-
-          <!-- Bloques -->
-          <div id="pageBlocksContainer" class="space-y-1">${blocksHtml}</div>
-
-          <!-- Barra flotante de formato al seleccionar texto -->
-          <div id="pageSelectionToolbar" class="hidden fixed z-40 bg-[#181818] rounded-full px-2.5 py-1.5 shadow-2xl flex items-center gap-1">
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('bold')" title="Negrita" class="w-6 h-6 rounded-full hover:bg-neutral-800 text-xs font-bold text-white">B</button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('italic')" title="Cursiva" class="w-6 h-6 rounded-full hover:bg-neutral-800 text-xs italic text-neutral-200">I</button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('underline')" title="Subrayado" class="w-6 h-6 rounded-full hover:bg-neutral-800 text-xs underline text-neutral-200">U</button>
-            <span class="w-px h-3.5 bg-neutral-700 mx-0.5"></span>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('foreColor', '#f5f5f5')" title="Texto blanco" class="w-4 h-4 rounded-full bg-neutral-200 hover:scale-110 transition"></button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('foreColor', '#fbbf24')" title="Texto ámbar" class="w-4 h-4 rounded-full bg-amber-400 hover:scale-110 transition"></button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('foreColor', '#38bdf8')" title="Texto celeste" class="w-4 h-4 rounded-full bg-sky-400 hover:scale-110 transition"></button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('foreColor', '#34d399')" title="Texto verde" class="w-4 h-4 rounded-full bg-emerald-400 hover:scale-110 transition"></button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('foreColor', '#f87171')" title="Texto coral" class="w-4 h-4 rounded-full bg-red-400 hover:scale-110 transition"></button>
-            <span class="w-px h-3.5 bg-neutral-700 mx-0.5"></span>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('hiliteColor', '#78350f')" title="Resaltado ámbar" class="px-1.5 h-5 rounded-full bg-amber-900/90 text-[10px] text-amber-200 font-semibold">A</button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('hiliteColor', '#0c4a6e')" title="Resaltado azul" class="px-1.5 h-5 rounded-full bg-sky-900/90 text-[10px] text-sky-200 font-semibold">A</button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('hiliteColor', '#064e3b')" title="Resaltado verde" class="px-1.5 h-5 rounded-full bg-emerald-900/90 text-[10px] text-emerald-200 font-semibold">A</button>
-            <button type="button" onpointerdown="event.preventDefault(); applyPageSelectionFormat('removeFormat')" title="Quitar formato" class="px-1.5 h-5 rounded-full hover:bg-neutral-800 text-[10px] text-neutral-400 hover:text-white">✕</button>
-          </div>
-
-          <div id="pageFloatingMenu" class="hidden fixed bg-[#181818] rounded-2xl shadow-2xl p-1.5 w-72 max-h-60 overflow-y-auto space-y-0.5 z-40"></div>
-
-          <!-- Barra de tipos de bloque al pie de la hoja -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-2">
-            ${[
-              ['paragraph', 'Texto'],
-              ['h1', 'H1'],
-              ['h2', 'H2'],
-              ['h3', 'H3'],
-              ['h4', 'H4'],
-              ['h5', 'H5'],
-              ['h6', 'H6'],
-              ['todo', 'Casilla'],
-              ['bullet', 'Viñeta'],
-              ['numbered', '1. Lista'],
-              ['image', 'Imagen'],
-              ['divider', 'Línea']
-            ].map(([t, label]) => `
-              <button type="button" onpointerdown="event.preventDefault(); addPageBlock('${t}')"
-                class="px-2.5 py-1.5 rounded-xl bg-[#181818] hover:bg-neutral-800 text-xs text-neutral-300 hover:text-white transition">${label}</button>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    function updatePageTitle(pageId, val) {
-      const page = state.entries.find(e => e.id === pageId);
-      if (page) {
-        page.title = val;
-        document.getElementById('headerTitle').textContent = val || 'Sin título';
-        saveState();
-      }
-    }
-
-    function updatePageDescription(pageId, val) {
-      const page = state.entries.find(e => e.id === pageId);
-      if (page) {
-        page.description = val;
-        saveState();
-      }
-    }
-
-    function addPageBlock(type, afterBlockId = null) {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const refId = afterBlockId || focusedBlockId;
-      const currentBlk = refId ? page.blocks.find(b => b.id === refId) : null;
-
-      if (type === 'image') {
-        const targetBlk = currentBlk && !(currentBlk.text || '').trim() ? currentBlk.id : null;
-        triggerImagePicker({ mode: 'pageBlock', blockId: targetBlk });
-        return;
-      }
-
-      if (currentBlk && !afterBlockId && type !== 'divider') {
-        currentBlk.type = type;
-        focusedBlockId = currentBlk.id;
-        saveState();
-        renderMainBody();
-        setTimeout(() => {
-          const el = document.querySelector(`[data-block-id="${currentBlk.id}"]`);
-          if (el) el.focus({ preventScroll: true });
-        }, 15);
-        return;
-      }
-
-      const blk = { id: uid('blk'), type, text: '', html: '', indent: 0, checked: false };
-      const idx = refId ? page.blocks.findIndex(b => b.id === refId) : -1;
-      if (idx >= 0) page.blocks.splice(idx + 1, 0, blk);
-      else page.blocks.push(blk);
-
-      let focusTarget = blk;
-      if (type === 'divider') {
-        const paraAfter = { id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false };
-        const divIdx = page.blocks.findIndex(b => b.id === blk.id);
-        page.blocks.splice(divIdx + 1, 0, paraAfter);
-        focusTarget = paraAfter;
-      }
-
-      focusedBlockId = focusTarget.id;
-      saveState();
-      renderMainBody();
-      setTimeout(() => {
-        const el = document.querySelector(`[data-block-id="${focusTarget.id}"]`);
-        if (el) el.focus({ preventScroll: true });
-      }, 15);
-    }
-
-    function updatePageBlockText(blockId, text, html = null) {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const blk = page.blocks.find(b => b.id === blockId);
-      if (blk) {
-        blk.text = text;
-        if (html !== null) blk.html = html;
-        saveState();
-      }
-    }
-
-    function togglePageTodo(blockId) {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const blk = page.blocks.find(b => b.id === blockId);
-      if (blk) {
-        blk.checked = !blk.checked;
-        saveState();
-        renderMainBody();
-      }
-    }
-
-    function togglePageHeadingCollapse(blockId) {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const blk = page.blocks.find(b => b.id === blockId);
-      if (blk) {
-        blk.collapsed = !blk.collapsed;
-        saveState();
-        renderMainBody();
-      }
-    }
-
-    function insertPageBlockBefore(targetBlockId, type = 'paragraph') {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const idx = page.blocks.findIndex(b => b.id === targetBlockId);
-      if (idx < 0) return;
-      const newBlk = { id: uid('blk'), type, text: '', html: '', indent: 0, checked: false };
-      page.blocks.splice(idx, 0, newBlk);
-      focusedBlockId = newBlk.id;
-      saveState();
-      renderMainBody();
-      setTimeout(() => {
-        const el = document.querySelector(`[data-block-id="${newBlk.id}"]`);
-        if (el) el.focus({ preventScroll: true });
-      }, 15);
-    }
-
-    function getCaretOffsetInElement(el) {
-      const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0) return -1;
-      const range = sel.getRangeAt(0);
-      if (!range.collapsed) return -1;
-      const pre = range.cloneRange();
-      pre.selectNodeContents(el);
-      pre.setEnd(range.startContainer, range.startOffset);
-      return pre.toString().length;
-    }
-
-    function removePageBlock(blockId, focusPrev = false) {
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!page) return;
-      const idx = page.blocks.findIndex(b => b.id === blockId);
-      if (idx < 0) return;
-      if (page.blocks.length <= 1) {
-        page.blocks[0].type = 'paragraph';
-        page.blocks[0].text = '';
-        page.blocks[0].html = '';
-        saveState();
-        renderMainBody();
-        return;
-      }
-      const prevBlk = idx > 0 ? page.blocks[idx - 1] : page.blocks[idx + 1];
-      page.blocks.splice(idx, 1);
-      focusedBlockId = prevBlk ? prevBlk.id : null;
-      saveState();
-      renderMainBody();
-
-      if (focusPrev && prevBlk) {
-        setTimeout(() => {
-          const el = document.querySelector(`[data-block-id="${prevBlk.id}"]`);
-          if (el) {
-            el.focus({ preventScroll: true });
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            range.collapse(false);
-            const sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-          }
-        }, 15);
-      }
-    }
-
-    function handlePageBlockInput(ev, blockId) {
-      const txt = ev.target.innerText || '';
-      const html = ev.target.innerHTML || '';
-      updatePageBlockText(blockId, txt, html);
-      const menu = document.getElementById('pageFloatingMenu');
-      if (!menu) return;
-
-      const slashMatch = txt.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúñ]*)$/);
-      const mentionMatch = txt.match(/(?:^|\s)@([a-zA-Z0-9_áéíóúñ]*)$/);
-      if (slashMatch) {
-        const q = slashMatch[1].toLowerCase();
-        const items = [
-          { kind: 'blockType', value: 'paragraph', label: 'Texto', desc: 'Párrafo normal' },
-          { kind: 'blockType', value: 'h1', label: 'Título 1 (H1)', desc: 'Encabezado grande' },
-          { kind: 'blockType', value: 'h2', label: 'Título 2 (H2)', desc: 'Encabezado mediano' },
-          { kind: 'blockType', value: 'h3', label: 'Título 3 (H3)', desc: 'Subtítulo' },
-          { kind: 'blockType', value: 'h4', label: 'Título 4 (H4)', desc: 'Sección' },
-          { kind: 'blockType', value: 'h5', label: 'Título 5 (H5)', desc: 'Subsección' },
-          { kind: 'blockType', value: 'h6', label: 'Título 6 (H6)', desc: 'Nota de sección' },
-          { kind: 'blockType', value: 'todo', label: 'Casilla', desc: 'Checklist interactivo' },
-          { kind: 'blockType', value: 'bullet', label: 'Viñeta', desc: 'Lista con puntos' },
-          { kind: 'blockType', value: 'numbered', label: 'Lista numerada', desc: '1. 2. 3.' },
-          { kind: 'blockType', value: 'image', label: 'Imagen', desc: 'Subir imagen' },
-          { kind: 'blockType', value: 'divider', label: 'Línea divisoria', desc: 'Separador' }
-        ].filter(it => it.label.toLowerCase().includes(q) || it.value.includes(q));
-        pageMenuState = { blockId, items, selectedIdx: 0 };
-        renderPageFloatingMenu();
-      } else if (mentionMatch) {
-        const q = mentionMatch[1].toLowerCase();
-        const items = state.collections
-          .filter(c => c.name.toLowerCase().includes(q))
-          .map(c => ({ kind: 'mention', value: c.name.replace(/\s+/g, ''), label: `@${c.name}`, desc: 'Vincular colección' }));
-        pageMenuState = { blockId, items, selectedIdx: 0 };
-        renderPageFloatingMenu();
-      } else {
-        pageMenuState = { blockId: null, items: [], selectedIdx: 0 };
-        menu.classList.add('hidden');
-      }
-    }
-
-    function renderPageFloatingMenu() {
-      const menu = document.getElementById('pageFloatingMenu');
-      if (!menu) return;
-      if (!pageMenuState.items.length) {
-        menu.classList.add('hidden');
-        return;
-      }
-      const targetEl = pageMenuState.blockId ? document.querySelector(`[data-block-id="${pageMenuState.blockId}"]`) : null;
-      if (targetEl) {
-        const rect = targetEl.getBoundingClientRect();
-        const left = Math.max(12, Math.min(window.innerWidth - 300, rect.left));
-        const top = Math.min(window.innerHeight - 250, rect.bottom + 6);
-        menu.style.left = `${left}px`;
-        menu.style.top = `${top}px`;
-      }
-      menu.classList.remove('hidden');
-      menu.innerHTML = pageMenuState.items.map((item, idx) => `
-        <button type="button" onpointerdown="event.preventDefault(); applyPageMenuItem(${idx})"
-          class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs ${idx === pageMenuState.selectedIdx ? 'bg-neutral-800 text-white' : 'text-neutral-300 hover:bg-neutral-800/60'}">
-          <span class="font-medium">${escapeHtml(item.label)}</span>
-          <span class="text-[11px] text-neutral-500">${escapeHtml(item.desc)}</span>
-        </button>
-      `).join('');
-    }
-
-    function applyPageMenuItem(idx) {
-      const item = pageMenuState.items[idx];
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      if (!item || !page) return;
-      const blk = page.blocks.find(b => b.id === pageMenuState.blockId);
-      if (!blk) return;
-
-      if (item.kind === 'blockType') {
-        const cleaned = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúñ]*$/, '').trim();
-        blk.text = cleaned;
-        blk.html = escapeHtml(cleaned);
-        if (item.value === 'image') {
-          pageMenuState = { blockId: null, items: [], selectedIdx: 0 };
-          saveState();
-          renderMainBody();
-          triggerImagePicker({ mode: 'pageBlock', blockId: blk.id });
-          return;
-        }
-        blk.type = item.value;
-        if (item.value === 'divider') {
-          const idx = page.blocks.findIndex(b => b.id === blk.id);
-          const nextBlk = page.blocks[idx + 1];
-          if (!nextBlk || nextBlk.type !== 'paragraph') {
-            const paraAfter = { id: uid('blk'), type: 'paragraph', text: '', html: '', indent: 0, checked: false };
-            page.blocks.splice(idx + 1, 0, paraAfter);
-            blk.id_next = paraAfter.id;
-          }
-        }
-      } else {
-        blk.text = (blk.text || '').replace(/(?:^|\s)@[^\s]*$/, ` @${item.value} `).trimStart();
-        blk.html = escapeHtml(blk.text);
-      }
-
-      const targetId = blk.id_next || blk.id;
-      delete blk.id_next;
-      pageMenuState = { blockId: null, items: [], selectedIdx: 0 };
-      focusedBlockId = targetId;
-      saveState();
-      renderMainBody();
-      setTimeout(() => {
-        const el = document.querySelector(`[data-block-id="${targetId}"]`);
-        if (el) el.focus({ preventScroll: true });
-      }, 15);
-    }
-
-    function handlePageBlockKeydown(ev, blockId) {
-      if (pageMenuState.items.length > 0 && pageMenuState.blockId === blockId) {
-        if (ev.key === 'ArrowDown') {
-          ev.preventDefault();
-          pageMenuState.selectedIdx = (pageMenuState.selectedIdx + 1) % pageMenuState.items.length;
-          renderPageFloatingMenu();
-          return;
-        }
-        if (ev.key === 'ArrowUp') {
-          ev.preventDefault();
-          pageMenuState.selectedIdx = (pageMenuState.selectedIdx - 1 + pageMenuState.items.length) % pageMenuState.items.length;
-          renderPageFloatingMenu();
-          return;
-        }
-        if (ev.key === 'Enter' || ev.key === 'Tab') {
-          ev.preventDefault();
-          applyPageMenuItem(pageMenuState.selectedIdx);
-          return;
-        }
-      }
-
-      const page = state.entries.find(e => e.id === ui.activePageId);
-      const blk = page && page.blocks.find(b => b.id === blockId);
-      const txt = (ev.target.innerText || '').trim();
-
-      if (ev.key === 'Enter' && !ev.shiftKey) {
-        ev.preventDefault();
-        const caretPos = getCaretOffsetInElement(ev.target);
-        if (caretPos === 0 && txt.length > 0) {
-          insertPageBlockBefore(blockId, 'paragraph');
-          return;
-        }
-        if (blk && ['todo', 'bullet', 'numbered'].includes(blk.type)) {
-          if (!txt) {
-            blk.type = 'paragraph';
-            saveState();
-            renderMainBody();
-            setTimeout(() => {
-              const el = document.querySelector(`[data-block-id="${blk.id}"]`);
-              if (el) el.focus({ preventScroll: true });
-            }, 15);
-          } else {
-            addPageBlock(blk.type, blockId);
-          }
-        } else {
-          addPageBlock('paragraph', blockId);
-        }
-        return;
-      }
-
-      if ((ev.key === 'Backspace' || ev.key === 'Delete') && !txt) {
-        ev.preventDefault();
-        removePageBlock(blockId, true);
-      }
-    }
-
-    function handlePageBlockPaste(ev, blockId) {
-      ev.preventDefault();
-      const plain = (ev.clipboardData || window.clipboardData)?.getData('text/plain') || '';
-      document.execCommand('insertText', false, plain);
-      const el = ev.target;
-      updatePageBlockText(blockId, el.innerText || '', el.innerHTML || '');
-    }
-
-    function applyPageSelectionFormat(cmd, value = null) {
-      try {
-        document.execCommand('styleWithCSS', false, true);
-        if (cmd === 'removeFormat') {
-          document.execCommand('removeFormat', false, null);
-          document.execCommand('hiliteColor', false, 'transparent');
-          document.execCommand('foreColor', false, '#e5e5e5');
-        } else {
-          document.execCommand(cmd, false, value);
-        }
-      } catch (e) {}
-
-      const sel = window.getSelection();
-      if (sel && sel.anchorNode) {
-        const anchorEl = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-        const blockEl = anchorEl && anchorEl.closest('[data-block-id]');
-        if (blockEl && blockEl.dataset.blockId) {
-          updatePageBlockText(blockEl.dataset.blockId, blockEl.innerText || '', blockEl.innerHTML || '');
-        }
-      }
-      if (cmd === 'removeFormat') {
-        const tb = document.getElementById('pageSelectionToolbar');
-        if (tb) tb.classList.add('hidden');
-      }
-    }
-
-    function updateSelectionToolbarPosition() {
-      const tb = document.getElementById('pageSelectionToolbar');
-      if (!tb || ui.route !== 'page' || isPointerSelecting) return;
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
-        tb.classList.add('hidden');
-        return;
-      }
-      const anchorEl = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-      const blockEl = anchorEl && anchorEl.closest('[data-block-id]');
-      if (!blockEl) {
-        tb.classList.add('hidden');
-        return;
-      }
-      const range = sel.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      if (!rect || (rect.width === 0 && rect.height === 0)) {
-        tb.classList.add('hidden');
-        return;
-      }
-      tb.classList.remove('hidden');
-      const left = Math.max(12, Math.min(window.innerWidth - tb.offsetWidth - 12, rect.left + rect.width / 2 - tb.offsetWidth / 2));
-      const top = Math.max(12, rect.top - tb.offsetHeight - 16);
-      tb.style.left = `${left}px`;
-      tb.style.top = `${top}px`;
-    }
-
-    document.addEventListener('pointerdown', (ev) => {
-      if (ev.target && ev.target.closest('#pageSelectionToolbar')) return;
-      isPointerSelecting = true;
-      const tb = document.getElementById('pageSelectionToolbar');
-      if (tb) tb.classList.add('hidden');
-    });
-
-    document.addEventListener('pointerup', () => {
-      if (!isPointerSelecting) return;
-      isPointerSelecting = false;
-      setTimeout(updateSelectionToolbarPosition, 10);
-    });
-
-    document.addEventListener('keyup', (ev) => {
-      if (ev.shiftKey || ev.key === 'Shift') {
-        setTimeout(updateSelectionToolbarPosition, 10);
-      }
-    });
-
-    document.addEventListener('selectionchange', () => {
-      if (isPointerSelecting) return;
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) {
-        const tb = document.getElementById('pageSelectionToolbar');
-        if (tb) tb.classList.add('hidden');
-      }
-    });
-
-    function renderEntryDetailView() {
-      const entry = state.entries.find(e => e.id === ui.activeEntryId);
-      if (!entry) return `<div class="text-sm text-neutral-500">Elemento no encontrado.</div>`;
-      const idx = state.entries.findIndex(e => e.id === entry.id);
-      const children = [];
-      for (let i = idx + 1; i < state.entries.length; i++) {
-        if ((state.entries[i].indent || 0) > 0 && !state.entries[i].deleted) children.push(state.entries[i]);
-        else break;
-      }
-
-      return `
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div class="lg:col-span-8 space-y-5">
-            <div class="flex items-center justify-between">
-              <button onclick="goBackFromDetail()" class="text-xs text-neutral-400 hover:text-white">← Volver</button>
-              <button onclick="softDeleteEntry('${entry.id}'); goBackFromDetail()" class="text-xs text-red-400 hover:text-red-300">Eliminar</button>
-            </div>
-
-            <div class="flex items-start gap-3">
-              <span class="mt-2">${getEntryTypeSymbol(entry.type, entry.done)}</span>
-              <input type="text" value="${escapeHtml(entry.title)}" oninput="updateEntryField('${entry.id}', 'title', this.value)"
-                class="flex-1 bg-transparent text-2xl font-bold text-white focus:outline-none" />
-            </div>
-
-            <textarea rows="4" oninput="updateEntryField('${entry.id}', 'description', this.value)" placeholder="Escribe una descripción, notas o pasos detallados..."
-              class="w-full bg-[#161616] rounded-3xl p-4 text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(entry.description || '')}</textarea>
-
-            ${entry.image ? `
-              <div class="space-y-2">
-                <img src="${entry.image}" alt="Adjunto" onclick="openImageLightbox('${entry.image}')" class="max-h-80 rounded-2xl object-contain cursor-zoom-in bg-[#161616]" />
-                <button onclick="updateEntryField('${entry.id}', 'image', null); renderMainBody()" class="text-xs text-red-400">Quitar imagen</button>
-              </div>
-            ` : ''}
-
-            <div class="space-y-2">
-              <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Subentradas (${children.length})</div>
-              ${children.length ? `<div>${renderEntryList(children)}</div>` : ''}
-              <form onsubmit="event.preventDefault(); addSubentryTo('${entry.id}')" class="flex items-center gap-2 bg-[#161616] rounded-2xl px-3.5 py-2">
-                <input id="detailSubInput" type="text" placeholder="+ Añadir subentrada..." class="flex-1 bg-transparent text-xs text-white placeholder-neutral-500 focus:outline-none" />
-                <button type="submit" class="px-3 py-1 rounded-xl bg-neutral-200 text-neutral-950 text-xs font-semibold">Añadir</button>
-              </form>
-            </div>
-          </div>
-
-          <div class="lg:col-span-4 bg-[#161616] rounded-3xl p-5 space-y-4 text-xs">
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Tipo</label>
-              <div class="grid grid-cols-4 gap-1 bg-[#1e1e1e] p-1 rounded-xl">
-                ${[['task','Tarea'],['note','Nota'],['event','Evento'],['page','Hoja']].map(([t, l]) => `
-                  <button onclick="changeEntryType('${entry.id}', '${t}')" class="py-1.5 rounded-lg font-medium ${entry.type === t ? 'bg-neutral-100 text-neutral-950' : 'text-neutral-400 hover:text-white'}">${l}</button>
-                `).join('')}
-              </div>
-            </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Fecha / Período</label>
-              <input type="date" value="${entry.date || ''}" onchange="updateEntryField('${entry.id}', 'date', this.value)"
-                class="w-full bg-[#1e1e1e] rounded-xl px-3 py-2 text-neutral-200 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Repetición</label>
-              <select onchange="updateEntryField('${entry.id}', 'repeat', this.value)" class="w-full bg-[#1e1e1e] rounded-xl px-3 py-2 text-neutral-200 focus:outline-none">
-                ${[['none','Ninguna'],['daily','Diario'],['weekly','Semanal'],['monthly','Mensual'],['yearly','Anual']].map(([v, l]) => `
-                  <option value="${v}" ${(entry.repeat || 'none') === v ? 'selected' : ''}>${l}</option>
-                `).join('')}
+          <div class="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" onclick="createNewPageEntry('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
+              <select onchange="composerCollectionId = this.value || null" class="bg-[#222222] rounded-lg px-2 py-1 text-neutral-300 focus:outline-none">
+                <option value="">Sin colección</option>
+                ${state.collections.map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
               </select>
             </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Importancia</label>
-              <button onclick="updateEntryField('${entry.id}', 'priority', '${entry.priority === 'high' ? 'normal' : 'high'}'); renderMainBody()"
-                class="w-full flex items-center justify-between bg-[#1e1e1e] rounded-xl px-3 py-2 text-neutral-200">
-                <span>Importancia (! Urgente)</span>
-                <span class="${entry.priority === 'high' ? 'text-amber-400 font-bold' : 'text-neutral-500'}">${entry.priority === 'high' ? 'Alta' : 'Normal'}</span>
-              </button>
-            </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Colección</label>
-              <input id="detailColSearch" type="text" value="${escapeHtml(getCollectionPath(entry.collectionId) || 'Sin colección')}"
-                onfocus="this.select(); showDetailCollectionMenu('${entry.id}', '')"
-                oninput="showDetailCollectionMenu('${entry.id}', this.value)"
-                placeholder="Buscar colección..."
-                class="w-full bg-[#1e1e1e] rounded-xl px-3 py-2 text-neutral-200 focus:outline-none" />
-              <div id="detailColMenu" class="hidden mt-1 bg-[#222222] rounded-xl p-1 max-h-40 overflow-y-auto space-y-0.5"></div>
-            </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Etiqueta</label>
-              <input type="text" value="${escapeHtml((entry.tags || []).map(t => '#' + t).join(' '))}"
-                onchange="updateEntryTags('${entry.id}', this.value)"
-                placeholder="#etiqueta"
-                class="w-full bg-[#1e1e1e] rounded-xl px-3 py-2 text-neutral-200 focus:outline-none" />
-            </div>
-
-            <div>
-              <label class="text-neutral-500 uppercase tracking-wider text-[10px] font-semibold block mb-1.5">Imágenes</label>
-              <button onclick="triggerImagePicker({ mode: 'entryDetail', entryId: '${entry.id}' })" class="w-full py-2 rounded-xl bg-[#1e1e1e] hover:bg-neutral-800 text-neutral-200 font-medium">+ Adjuntar imagen</button>
-            </div>
+            <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Añadir</button>
           </div>
         </div>
       `;
     }
 
-    function showDetailCollectionMenu(entryId, query) {
-      const menu = document.getElementById('detailColMenu');
-      if (!menu) return;
-      const q = query.replace(/^@/, '').toLowerCase().trim();
-      const opts = [{ id: null, label: 'Sin colección' }, ...state.collections.map(c => ({ id: c.id, label: getCollectionPath(c.id) }))]
-        .filter(o => o.label.toLowerCase().includes(q));
-      menu.classList.remove('hidden');
-      menu.innerHTML = opts.map(o => `
-        <button type="button" onpointerdown="event.preventDefault(); assignEntryCollection('${entryId}', ${o.id ? `'${o.id}'` : 'null'})"
-          class="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-neutral-200 hover:bg-neutral-700">${escapeHtml(o.label)}</button>
-      `).join('');
+    function cycleComposerBulletType() {
+      const order = ['task', 'note', 'event'];
+      composerBulletType = order[(order.indexOf(composerBulletType) + 1) % order.length];
+      renderMainBody();
     }
 
-    function assignEntryCollection(entryId, colId) {
-      const idx = state.entries.findIndex(e => e.id === entryId);
-      if (idx < 0) return;
-      state.entries[idx].collectionId = colId;
-      for (let i = idx + 1; i < state.entries.length; i++) {
-        if ((state.entries[i].indent || 0) > 0) state.entries[i].collectionId = colId;
-        else break;
-      }
+    function toggleComposerUrgent() {
+      composerUrgent = !composerUrgent;
+      renderMainBody();
+    }
+
+    function submitQuickComposer(defaultDate, defaultColId) {
+      const input = document.getElementById('quickComposerInput');
+      const text = (input ? input.value : '').trim();
+      if (!text && !composerPendingImage) return;
+      state.entries.push({
+        id: uid('ent'),
+        type: composerBulletType,
+        status: 'open',
+        text: text || 'Imagen adjunta',
+        date: defaultDate || null,
+        collectionId: composerCollectionId || defaultColId || null,
+        urgent: composerUrgent,
+        image: composerPendingImage || null,
+        parentId: null,
+        createdAt: Date.now()
+      });
+      composerUrgent = false;
+      composerPendingImage = null;
       saveState();
-      render();
+      renderAll();
     }
 
-    function updateEntryField(id, field, val) {
+    function createNewPageEntry(defaultDate, defaultColId) {
+      const pg = {
+        id: uid('page'),
+        type: 'page',
+        status: 'open',
+        text: `Hoja ${getActiveEntries().filter(e => e.type === 'page').length + 1}`,
+        content: '',
+        date: defaultDate || null,
+        collectionId: composerCollectionId || defaultColId || null,
+        urgent: false,
+        parentId: null,
+        createdAt: Date.now()
+      };
+      state.entries.push(pg);
+      saveState();
+      navigate('page', pg.id);
+    }
+
+    function renderEntryRow(e, depth = 0) {
+      const col = state.collections.find(c => c.id === e.collectionId);
+      const children = getActiveEntries().filter(ch => ch.parentId === e.id);
+      const isDone = e.status === 'done';
+      return `
+        <div class="group rounded-xl transition hover:bg-[#191919] px-2.5 py-2" style="margin-left:${depth * 18}px">
+          <div class="flex items-start gap-2.5">
+            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : 'text-neutral-300'} hover:bg-neutral-800">
+              ${getBulletSymbol(e)}
+            </button>
+            <div class="flex-1 min-w-0">
+              ${e.type === 'page'
+                ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
+                : `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(e.text)}</div>`
+              }
+              ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="mt-2 max-h-40 rounded-xl cursor-zoom-in">` : ''}
+              <div class="flex items-center gap-2 mt-1 flex-wrap">
+                ${col ? `<button onclick="navigate('collection', '${col.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(col.name)}</button>` : ''}
+                ${e.urgent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 font-medium">Urgente</span>' : ''}
+              </div>
+            </div>
+            <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
+              <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
+              <button onclick="migrateEntryToTomorrow('${e.id}')" title="Migrar a mañana (›)" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">›</button>
+              <button onclick="deleteEntry('${e.id}')" title="Mover a papelera" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
+            </div>
+          </div>
+          ${children.map(ch => renderEntryRow(ch, depth + 1)).join('')}
+        </div>
+      `;
+    }
+
+    function cycleEntryStatus(id) {
+      const e = state.entries.find(x => x.id === id);
+      if (!e || e.type === 'page') return;
+      const order = ['open', 'done', 'migrated', 'scheduled'];
+      e.status = order[(order.indexOf(e.status || 'open') + 1) % order.length];
+      saveState();
+      renderAll();
+    }
+
+    function updateEntryText(id, text) {
       const e = state.entries.find(x => x.id === id);
       if (!e) return;
-      e[field] = val;
-      if (field === 'title') document.getElementById('headerTitle').textContent = val || 'Detalle';
-      saveState();
-    }
-
-    function updateEntryTags(id, raw) {
-      const e = state.entries.find(x => x.id === id);
-      if (!e) return;
-      e.tags = raw.split(/\s+/).map(s => s.replace(/^#/, '').toLowerCase()).filter(Boolean);
+      e.text = text.trim();
       saveState();
       renderSidebar();
     }
 
-    function changeEntryType(id, newType) {
+    function toggleEntryUrgent(id) {
       const e = state.entries.find(x => x.id === id);
       if (!e) return;
-      e.type = newType;
+      e.urgent = !e.urgent;
       saveState();
-      if (newType === 'page') openPage(e.id);
-      else renderMainBody();
+      renderAll();
     }
 
-    function addSubentryTo(parentId) {
-      const inp = document.getElementById('detailSubInput');
-      if (!inp || !inp.value.trim()) return;
-      const pIdx = state.entries.findIndex(e => e.id === parentId);
-      if (pIdx < 0) return;
-      const parent = state.entries[pIdx];
-      const sub = {
-        id: uid('ent'),
-        type: 'task',
-        title: inp.value.trim(),
-        description: '',
-        date: parent.date || '',
-        collectionId: parent.collectionId || null,
-        tags: [],
-        priority: 'normal',
-        done: false,
-        indent: 1,
-        collapsed: false,
-        image: null,
-        blocks: [],
-        deleted: false,
-        createdAt: Date.now()
-      };
-      state.entries.splice(pIdx + 1, 0, sub);
-      saveState();
-      renderMainBody();
-    }
-
-    function softDeleteEntry(id) {
+    function migrateEntryToTomorrow(id) {
       const e = state.entries.find(x => x.id === id);
-      if (e) {
-        e.deleted = true;
-        saveState();
-        render();
-        showToast('Movido a la papelera');
-      }
+      if (!e) return;
+      const nextDay = addDays(e.date || toIsoDate(new Date()), 1);
+      e.status = 'migrated';
+      state.entries.push({
+        ...e,
+        id: uid('ent'),
+        status: 'open',
+        date: nextDay,
+        createdAt: Date.now()
+      });
+      saveState();
+      renderAll();
+      showToast('Tarea migrada al día siguiente');
     }
 
-    function renderHabitsView() {
-      const base = new Date();
-      base.setMonth(base.getMonth() + ui.habitMonthOffset);
-      const y = base.getFullYear();
-      const m = base.getMonth();
-      const daysInMonth = new Date(y, m + 1, 0).getDate();
-      const firstDay = new Date(y, m, 1).getDay();
-      const offset = firstDay === 0 ? 6 : firstDay - 1;
-      const todayIso = toIsoDate(new Date());
+    function deleteEntry(id) {
+      const e = state.entries.find(x => x.id === id);
+      if (!e) return;
+      e.deleted = true;
+      saveState();
+      renderAll();
+    }
 
-      return `
-        <div class="space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <button onclick="ui.habitMonthOffset--; renderMainBody()" class="w-8 h-8 rounded-xl bg-[#181818] text-neutral-300 hover:text-white">‹</button>
-              <span class="text-sm font-semibold text-white min-w-[130px] text-center">${MONTHS_ES[m]} ${y}</span>
-              <button onclick="ui.habitMonthOffset++; renderMainBody()" class="w-8 h-8 rounded-xl bg-[#181818] text-neutral-300 hover:text-white">›</button>
+    function applySearchAndFilters(list) {
+      return list.filter(e => {
+        if (filterType !== 'all' && e.type !== filterType) return false;
+        if (filterUrgentOnly && !e.urgent) return false;
+        if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery)) return false;
+        return true;
+      });
+    }
+
+    function renderMainBody() {
+      const body = document.getElementById('mainBody');
+      const active = applySearchAndFilters(getActiveEntries().filter(e => !e.parentId));
+
+      if (currentView === 'scale' && currentScale === 'day') {
+        const dayEntries = active.filter(e => e.date === currentDate);
+        const ref = state.reflections[currentDate] || { mind: '', priority: '' };
+        body.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-4">
+              <div class="space-y-1">
+                ${dayEntries.length ? dayEntries.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-600 py-3 px-2">Sin registros para este día.</div>'}
+              </div>
+              ${renderQuickComposer(currentDate, null)}
             </div>
-            <form onsubmit="event.preventDefault(); addHabit()" class="flex items-center gap-2 bg-[#181818] rounded-2xl px-3 py-1.5">
-              <input id="newHabitInput" type="text" placeholder="Nuevo hábito..." class="bg-transparent text-xs text-white placeholder-neutral-500 focus:outline-none" />
-              <button type="submit" class="px-3 py-1 rounded-xl bg-neutral-100 text-neutral-950 text-xs font-semibold">Añadir</button>
-            </form>
+            <div class="bg-[#161616] rounded-3xl p-5 space-y-4 h-fit">
+              <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Preguntas de reflexión</div>
+              <div>
+                <label class="text-xs text-neutral-400 block mb-1.5">¿Qué tengo en mente?</label>
+                <textarea rows="3" oninput="saveReflection('${currentDate}', 'mind', this.value)" placeholder="Escribe algo..."
+                  class="w-full bg-[#1e1e1e] rounded-2xl p-3 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(ref.mind)}</textarea>
+              </div>
+              <div>
+                <label class="text-xs text-neutral-400 block mb-1.5">¿Cuál es mi prioridad hoy?</label>
+                <textarea rows="2" oninput="saveReflection('${currentDate}', 'priority', this.value)" placeholder="Prioridad principal..."
+                  class="w-full bg-[#1e1e1e] rounded-2xl p-3 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(ref.priority)}</textarea>
+              </div>
+            </div>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${state.habits.map(hab => {
-              let doneCount = 0;
-              let cells = Array(offset).fill('<div></div>').join('');
-              for (let d = 1; d <= daysInMonth; d++) {
-                const dIso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                const checked = !!(hab.logs && hab.logs[dIso]);
-                if (checked) doneCount++;
-                const isToday = dIso === todayIso;
-                cells += `
-                  <button onclick="toggleHabitDay('${hab.id}', '${dIso}')"
-                    class="h-8 rounded-xl text-xs font-medium transition ${checked ? 'bg-neutral-100 text-neutral-950 font-bold' : isToday ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-800/70'}">
-                    ${d}
-                  </button>
-                `;
-              }
+        `;
+      } else if (currentView === 'scale' && currentScale === 'week') {
+        const mon = getMondayIso(currentDate);
+        const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+            ${days.map(iso => {
+              const d = parseIsoDate(iso);
+              const items = active.filter(e => e.date === iso);
               return `
-                <div class="bg-[#161616] rounded-3xl p-5 space-y-3">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <div class="text-sm font-semibold text-white">${escapeHtml(hab.name)}</div>
-                      <div class="text-[11px] text-neutral-500">${doneCount}/${daysInMonth} días este mes</div>
-                    </div>
-                    <button onclick="openHabitHistoryModal('${hab.id}')" title="Ver historial anual" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-white text-sm">⋮</button>
+                <div class="bg-[#161616] rounded-2xl p-3.5 space-y-2">
+                  <button onclick="currentDate='${iso}'; setTimeScale('day')" class="w-full flex items-center justify-between text-left">
+                    <span class="text-xs font-semibold text-white uppercase">${DAYS_SHORT_ES[d.getDay()]} ${d.getDate()}</span>
+                    <span class="text-[11px] text-neutral-500">${items.length}</span>
+                  </button>
+                  <div class="space-y-1">
+                    ${items.map(e => renderEntryRow(e)).join('') || '<div class="text-[11px] text-neutral-600 py-2">Libre</div>'}
                   </div>
-                  <div class="grid grid-cols-7 gap-1 text-center text-[10px] text-neutral-600">
-                    <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
-                  </div>
-                  <div class="grid grid-cols-7 gap-1">${cells}</div>
                 </div>
               `;
             }).join('')}
           </div>
-        </div>
-      `;
-    }
-
-    function addHabit() {
-      const inp = document.getElementById('newHabitInput');
-      if (!inp || !inp.value.trim()) return;
-      state.habits.push({ id: uid('hab'), name: inp.value.trim(), logs: {} });
-      saveState();
-      render();
-    }
-
-    function toggleHabitDay(habId, dateIso) {
-      const hab = state.habits.find(h => h.id === habId);
-      if (!hab) return;
-      if (!hab.logs) hab.logs = {};
-      hab.logs[dateIso] = !hab.logs[dateIso];
-      saveState();
-      render();
-    }
-
-    function openHabitHistoryModal(habId) {
-      ui.habitHistoryId = habId;
-      ui.habitHistoryYear = new Date().getFullYear();
-      document.getElementById('habitHistoryModal').classList.remove('hidden');
-      document.getElementById('habitHistoryModal').classList.add('flex');
-      renderHabitHistoryModal();
-    }
-
-    function closeHabitHistoryModal() {
-      document.getElementById('habitHistoryModal').classList.add('hidden');
-      document.getElementById('habitHistoryModal').classList.remove('flex');
-    }
-
-    function shiftHabitHistoryYear(delta) {
-      ui.habitHistoryYear += delta;
-      renderHabitHistoryModal();
-    }
-
-    function renderHabitHistoryModal() {
-      const hab = state.habits.find(h => h.id === ui.habitHistoryId);
-      if (!hab) return;
-      const y = ui.habitHistoryYear;
-      document.getElementById('habitHistoryTitle').textContent = hab.name;
-      document.getElementById('habitHistoryYearLabel').textContent = y;
-
-      let totalDone = 0;
-      const totalDays = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 366 : 365;
-
-      document.getElementById('habitHistoryGrid').innerHTML = MONTHS_ES.map((mName, mIdx) => {
-        const firstDay = new Date(y, mIdx, 1).getDay();
-        const offset = firstDay === 0 ? 6 : firstDay - 1;
-        const daysInMonth = new Date(y, mIdx + 1, 0).getDate();
-        let mDone = 0;
-        let cells = Array(offset).fill('<div></div>').join('');
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dIso = `${y}-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const ok = !!(hab.logs && hab.logs[dIso]);
-          if (ok) { mDone++; totalDone++; }
-          cells += `<div class="h-6 rounded-md text-[10px] flex items-center justify-center ${ok ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-500'}">${d}</div>`;
-        }
-        return `
-          <div class="bg-[#1c1c1c] rounded-2xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-neutral-200">${mName}</span>
-              <span class="text-neutral-500">${mDone}/${daysInMonth}</span>
+        `;
+      } else if (currentView === 'scale' && currentScale === 'month') {
+        const d = parseIsoDate(currentDate);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const items = active.filter(e => e.date && e.date.startsWith(ym));
+        body.innerHTML = `
+          <div class="space-y-4 max-w-3xl">
+            ${renderQuickComposer(currentDate, null)}
+            <div class="space-y-1">
+              ${items.length ? items.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Sin registros en este mes.</div>'}
             </div>
-            <div class="grid grid-cols-7 gap-1">${cells}</div>
           </div>
         `;
-      }).join('');
-
-      const pct = Math.round((totalDone / totalDays) * 100);
-      document.getElementById('habitHistoryStats').textContent = `Completado ${totalDone} de ${totalDays} días en ${y} (${pct}%)`;
-    }
-
-    function renderTrashView() {
-      const deleted = state.entries.filter(e => e.deleted);
-      return `
-        <div class="max-w-3xl space-y-4">
-          ${deleted.length ? `
-            <div class="flex justify-end">
-              <button onclick="emptyTrash()" class="px-3.5 py-1.5 rounded-xl bg-red-500/15 text-red-400 text-xs font-medium hover:bg-red-500/25">Vaciar papelera</button>
+      } else if (currentView === 'scale' && currentScale === 'year') {
+        const year = parseIsoDate(currentDate).getFullYear();
+        body.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${MONTHS_ES.map((mName, idx) => {
+              const ym = `${year}-${String(idx + 1).padStart(2, '0')}`;
+              const items = active.filter(e => e.date && e.date.startsWith(ym));
+              return `
+                <div onclick="currentDate='${ym}-01'; setTimeScale('month')" class="bg-[#161616] hover:bg-[#1b1b1b] rounded-2xl p-4 cursor-pointer transition space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold text-white">${mName}</span>
+                    <span class="text-xs text-neutral-500">${items.length}</span>
+                  </div>
+                  <div class="text-xs text-neutral-400 truncate">${items[0] ? escapeHtml(items[0].text) : 'Sin entradas'}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (currentView === 'inbox') {
+        const inboxItems = active.filter(e => !e.date && !e.collectionId);
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-4">
+            ${renderQuickComposer(null, null)}
+            <div class="space-y-1">
+              ${inboxItems.length ? inboxItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">La bandeja de entrada está vacía.</div>'}
             </div>
-            <div class="space-y-1.5">
-              ${deleted.map(e => `
-                <div class="flex items-center justify-between bg-[#161616] rounded-2xl px-4 py-2.5 text-xs">
-                  <span class="text-neutral-300 truncate">${escapeHtml(e.title || 'Imagen')}</span>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="restoreEntry('${e.id}')" class="text-sky-400 hover:underline">Restaurar</button>
-                    <button onclick="hardDeleteEntry('${e.id}')" class="text-red-400 hover:underline">Borrar</button>
+          </div>
+        `;
+      } else if (currentView === 'collection') {
+        const colItems = active.filter(e => e.collectionId === activeCollectionId);
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-4">
+            ${renderQuickComposer(null, activeCollectionId)}
+            <div class="space-y-1">
+              ${colItems.length ? colItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Aún no hay elementos en esta colección.</div>'}
+            </div>
+          </div>
+        `;
+      } else if (currentView === 'tag') {
+        const tagItems = active.filter(e => extractTags(e.text).includes(activeTag));
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-1">
+            ${tagItems.length ? tagItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Sin elementos con esta etiqueta.</div>'}
+          </div>
+        `;
+      } else if (currentView === 'page') {
+        const pg = state.entries.find(e => e.id === activePageId);
+        if (!pg) return;
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-4">
+            <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
+              class="w-full bg-transparent text-2xl font-bold text-white focus:outline-none">
+            <textarea rows="14" oninput="updatePageField('${pg.id}', 'content', this.value)" placeholder="Empieza a escribir en esta hoja..."
+              class="w-full bg-[#161616] rounded-3xl p-5 text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none leading-relaxed">${escapeHtml(pg.content || '')}</textarea>
+          </div>
+        `;
+      } else if (currentView === 'habits') {
+        const today = toIsoDate(new Date());
+        const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-4">
+            <div class="flex items-center gap-2">
+              <input id="newHabitInput" type="text" placeholder="Nuevo hábito..." onkeydown="if(event.key==='Enter') addHabit()"
+                class="flex-1 bg-[#181818] rounded-2xl px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none">
+              <button onclick="addHabit()" class="px-4 py-2.5 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold">Añadir</button>
+            </div>
+            <div class="space-y-2">
+              ${state.habits.map(h => `
+                <div class="bg-[#161616] rounded-2xl p-4 flex items-center justify-between gap-3">
+                  <span class="text-sm font-medium text-white truncate">${escapeHtml(h.name)}</span>
+                  <div class="flex items-center gap-1.5">
+                    ${last7.map(iso => {
+                      const done = !!(h.logs && h.logs[iso]);
+                      return `<button onclick="toggleHabitDay('${h.id}', '${iso}')" title="${iso}"
+                        class="w-7 h-7 rounded-lg text-[10px] font-semibold transition ${done ? 'bg-neutral-100 text-neutral-950' : 'bg-[#222222] text-neutral-500'}">${iso.slice(8)}</button>`;
+                    }).join('')}
                   </div>
                 </div>
               `).join('')}
             </div>
-          ` : `<p class="text-xs text-neutral-500">La papelera está vacía.</p>`}
-        </div>
-      `;
+          </div>
+        `;
+      } else if (currentView === 'graph') {
+        const nodes = [
+          ...state.collections.map(c => ({ label: '@' + c.name, count: getActiveEntries().filter(e => e.collectionId === c.id).length })),
+          ...getActiveEntries().filter(e => e.type === 'page').map(p => ({ label: '📄 ' + p.text, count: 1 }))
+        ];
+        body.innerHTML = `
+          <div class="bg-[#161616] rounded-3xl p-6 min-h-[340px] flex flex-wrap items-center justify-center gap-4">
+            ${nodes.length ? nodes.map(n => `
+              <div class="px-4 py-2.5 rounded-2xl bg-[#222222] text-xs font-medium text-neutral-100 shadow">
+                ${escapeHtml(n.label)} <span class="text-neutral-500 ml-1">${n.count}</span>
+              </div>
+            `).join('') : '<div class="text-xs text-neutral-500">Crea colecciones o páginas para ver sus nodos.</div>'}
+          </div>
+        `;
+      } else if (currentView === 'trash') {
+        const deleted = state.entries.filter(e => e.deleted);
+        body.innerHTML = `
+          <div class="max-w-3xl space-y-2">
+            ${deleted.length ? deleted.map(e => `
+              <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
+                <span class="text-neutral-300 truncate">${escapeHtml(e.text)}</span>
+                <div class="flex items-center gap-2">
+                  <button onclick="restoreDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-neutral-200">Restaurar</button>
+                  <button onclick="purgeDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
+                </div>
+              </div>
+            `).join('') : '<div class="text-xs text-neutral-500 py-4">La papelera está vacía.</div>'}
+          </div>
+        `;
+      }
     }
 
-    function restoreEntry(id) {
+    function saveReflection(date, field, val) {
+      if (!state.reflections[date]) state.reflections[date] = { mind: '', priority: '' };
+      state.reflections[date][field] = val;
+      saveState();
+    }
+
+    function updatePageField(id, field, val) {
+      const pg = state.entries.find(e => e.id === id);
+      if (!pg) return;
+      pg[field] = val;
+      saveState();
+      if (field === 'text') renderHeader();
+    }
+
+    function addHabit() {
+      const inp = document.getElementById('newHabitInput');
+      const name = (inp.value || '').trim();
+      if (!name) return;
+      state.habits.push({ id: uid('hab'), name, logs: {} });
+      saveState();
+      renderAll();
+    }
+
+    function toggleHabitDay(hid, iso) {
+      const h = state.habits.find(x => x.id === hid);
+      if (!h) return;
+      if (!h.logs) h.logs = {};
+      h.logs[iso] = !h.logs[iso];
+      saveState();
+      renderAll();
+    }
+
+    function restoreDeletedEntry(id) {
       const e = state.entries.find(x => x.id === id);
-      if (e) { e.deleted = false; saveState(); render(); }
+      if (e) { e.deleted = false; saveState(); renderAll(); }
     }
 
-    function hardDeleteEntry(id) {
+    function purgeDeletedEntry(id) {
       state.entries = state.entries.filter(x => x.id !== id);
       saveState();
-      render();
+      renderAll();
     }
 
-    function emptyTrash() {
-      state.entries = state.entries.filter(x => !x.deleted);
-      saveState();
-      render();
-    }
-
-    function buildGraphData() {
-      const nodes = [];
-      const edges = [];
-      const nodeMap = new Map();
-
-      const addNode = (id, label, kind, targetId) => {
-        if (nodeMap.has(id)) return nodeMap.get(id);
-        const n = {
-          id, label, kind, targetId,
-          x: (Math.random() - 0.5) * 260,
-          y: (Math.random() - 0.5) * 260,
-          vx: 0, vy: 0, degree: 1
-        };
-        nodeMap.set(id, n);
-        nodes.push(n);
-        return n;
-      };
-
-      const addEdge = (a, b) => {
-        if (!a || !b || a === b) return;
-        const na = nodeMap.get(a);
-        const nb = nodeMap.get(b);
-        if (!na || !nb) return;
-        na.degree++;
-        nb.degree++;
-        edges.push({ source: a, target: b });
-      };
-
-      if (graphSim.filter.collections) {
-        state.collections.forEach(c => addNode(`col:${c.id}`, c.name, 'collection', c.id));
-        state.collections.forEach(c => {
-          if (c.parentId) addEdge(`col:${c.parentId}`, `col:${c.id}`);
-        });
-      }
-
-      const tagSet = new Set();
-      state.entries.forEach(e => {
-        if (e.deleted) return;
-        if (Array.isArray(e.tags)) e.tags.forEach(t => tagSet.add(t));
-      });
-      if (graphSim.filter.tags) {
-        tagSet.forEach(t => addNode(`tag:${t}`, `#${t}`, 'tag', t));
-      }
-
-      if (graphSim.filter.pages) {
-        state.entries.filter(e => !e.deleted && e.type === 'page').forEach(p => {
-          const pNodeId = `page:${p.id}`;
-          addNode(pNodeId, p.title || 'Hoja', 'page', p.id);
-          if (p.collectionId) addEdge(`col:${p.collectionId}`, pNodeId);
-          (p.tags || []).forEach(t => addEdge(`tag:${t}`, pNodeId));
-
-          const fullText = `${p.title || ''} ${p.description || ''} ${(p.blocks || []).map(b => b.text || '').join(' ')}`;
-          const { mentions } = extractTagsAndMentions(fullText);
-          mentions.forEach(m => {
-            const targetCol = findCollectionByName(m);
-            if (targetCol) addEdge(`col:${targetCol.id}`, pNodeId);
-          });
-        });
-      }
-
-      return { nodes, edges };
-    }
-
-    function renderGraphView() {
-      return `
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs">
-              <button onclick="toggleGraphFilter('collections')" class="px-3 py-1.5 rounded-full ${graphSim.filter.collections ? 'bg-[#1d1d1d] text-amber-400' : 'bg-[#151515] text-neutral-500'}">● Colecciones</button>
-              <button onclick="toggleGraphFilter('pages')" class="px-3 py-1.5 rounded-full ${graphSim.filter.pages ? 'bg-[#1d1d1d] text-sky-400' : 'bg-[#151515] text-neutral-500'}">● Hojas</button>
-              <button onclick="toggleGraphFilter('tags')" class="px-3 py-1.5 rounded-full ${graphSim.filter.tags ? 'bg-[#1d1d1d] text-emerald-400' : 'bg-[#151515] text-neutral-500'}">● #Tags</button>
-            </div>
-            <span class="text-[11px] text-neutral-500">Arrastra nodos · Rueda o pellizco para zoom</span>
-          </div>
-
-          <div id="graphCanvasWrap" class="relative w-full h-[68vh] bg-[#141414] rounded-3xl overflow-hidden">
-            <canvas id="graphCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
-            <div id="graphSelectedCard" class="hidden absolute bottom-4 left-4 right-4 sm:right-auto sm:w-72 bg-[#1c1c1c]/95 backdrop-blur-md rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div id="graphSelKind" class="text-[10px] uppercase tracking-wider text-neutral-500"></div>
-                <div id="graphSelTitle" class="text-sm font-semibold text-white truncate"></div>
-              </div>
-              <button id="graphSelOpenBtn" class="px-3.5 py-1.5 rounded-xl bg-neutral-100 text-neutral-950 text-xs font-semibold shrink-0">Abrir</button>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    function toggleGraphFilter(key) {
-      graphSim.filter[key] = !graphSim.filter[key];
-      initGraphSimulation();
-    }
-
-    function resetGraphCamera() {
-      graphSim.zoom = 1;
-      graphSim.panX = 0;
-      graphSim.panY = 0;
-    }
-
-    function initGraphSimulation() {
-      if (graphSim.raf) cancelAnimationFrame(graphSim.raf);
-      const canvas = document.getElementById('graphCanvas');
-      const wrap = document.getElementById('graphCanvasWrap');
-      if (!canvas || !wrap) return;
-
-      const { nodes, edges } = buildGraphData();
-      graphSim.nodes = nodes;
-      graphSim.edges = edges;
-
-      const resize = () => {
-        const rect = wrap.getBoundingClientRect();
-        canvas.width = rect.width * (window.devicePixelRatio || 1);
-        canvas.height = rect.height * (window.devicePixelRatio || 1);
-      };
-      resize();
-
-      const toWorld = (clientX, clientY) => {
-        const rect = canvas.getBoundingClientRect();
-        const cx = rect.width / 2;
-        const cy = rect.height / 2;
-        return {
-          x: (clientX - rect.left - cx - graphSim.panX) / graphSim.zoom,
-          y: (clientY - rect.top - cy - graphSim.panY) / graphSim.zoom
-        };
-      };
-
-      const findNodeAt = (wx, wy) => {
-        const hitR = 18 / graphSim.zoom;
-        for (let i = nodes.length - 1; i >= 0; i--) {
-          const n = nodes[i];
-          if (Math.hypot(n.x - wx, n.y - wy) <= hitR) return n;
-        }
-        return null;
-      };
-
-      canvas.onpointerdown = (ev) => {
-        canvas.setPointerCapture(ev.pointerId);
-        const w = toWorld(ev.clientX, ev.clientY);
-        const hit = findNodeAt(w.x, w.y);
-        if (hit) {
-          graphSim.dragNodeId = hit.id;
-          graphSim.selectedNodeId = hit.id;
-          updateGraphSelectedCard(hit);
-        } else {
-          graphSim.isPanning = true;
-          graphSim.lastX = ev.clientX;
-          graphSim.lastY = ev.clientY;
-        }
-      };
-
-      canvas.onpointermove = (ev) => {
-        const w = toWorld(ev.clientX, ev.clientY);
-        if (graphSim.dragNodeId) {
-          const n = nodes.find(x => x.id === graphSim.dragNodeId);
-          if (n) { n.x = w.x; n.y = w.y; n.vx = 0; n.vy = 0; }
-        } else if (graphSim.isPanning) {
-          graphSim.panX += ev.clientX - graphSim.lastX;
-          graphSim.panY += ev.clientY - graphSim.lastY;
-          graphSim.lastX = ev.clientX;
-          graphSim.lastY = ev.clientY;
-        } else {
-          const hit = findNodeAt(w.x, w.y);
-          graphSim.hoverNodeId = hit ? hit.id : null;
-        }
-      };
-
-      canvas.onpointerup = (ev) => {
-        if (canvas.hasPointerCapture(ev.pointerId)) canvas.releasePointerCapture(ev.pointerId);
-        graphSim.dragNodeId = null;
-        graphSim.isPanning = false;
-      };
-
-      canvas.onwheel = (ev) => {
-        ev.preventDefault();
-        const factor = ev.deltaY < 0 ? 1.12 : 0.89;
-        graphSim.zoom = Math.max(0.15, Math.min(4.5, graphSim.zoom * factor));
-      };
-
-      const step = () => {
-        if (ui.route !== 'graph') return;
-        for (let i = 0; i < nodes.length; i++) {
-          for (let j = i + 1; j < nodes.length; j++) {
-            const a = nodes[i], b = nodes[j];
-            const dx = b.x - a.x || 0.1;
-            const dy = b.y - a.y || 0.1;
-            const dist = Math.hypot(dx, dy) || 1;
-            const rep = 2200 / (dist * dist);
-            const fx = (dx / dist) * rep;
-            const fy = (dy / dist) * rep;
-            if (a.id !== graphSim.dragNodeId) { a.vx -= fx; a.vy -= fy; }
-            if (b.id !== graphSim.dragNodeId) { b.vx += fx; b.vy += fy; }
-          }
-        }
-
-        edges.forEach(ed => {
-          const a = nodes.find(n => n.id === ed.source);
-          const b = nodes.find(n => n.id === ed.target);
-          if (!a || !b) return;
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.hypot(dx, dy) || 1;
-          const force = (dist - 110) * 0.025;
-          const fx = (dx / dist) * force;
-          const fy = (dy / dist) * force;
-          if (a.id !== graphSim.dragNodeId) { a.vx += fx; a.vy += fy; }
-          if (b.id !== graphSim.dragNodeId) { b.vx -= fx; b.vy -= fy; }
-        });
-
-        nodes.forEach(n => {
-          if (n.id === graphSim.dragNodeId) return;
-          n.vx += -n.x * 0.004;
-          n.vy += -n.y * 0.004;
-          n.vx *= 0.82;
-          n.vy *= 0.82;
-          n.x += n.vx;
-          n.y += n.vy;
-        });
-
-        const ctx = canvas.getContext('2d');
-        const dpr = window.devicePixelRatio || 1;
-        const w = canvas.width / dpr;
-        const h = canvas.height / dpr;
-        ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, w, h);
-        ctx.translate(w / 2 + graphSim.panX, h / 2 + graphSim.panY);
-        ctx.scale(graphSim.zoom, graphSim.zoom);
-
-        const activeId = graphSim.hoverNodeId || graphSim.selectedNodeId;
-        const connectedSet = new Set();
-        if (activeId) {
-          connectedSet.add(activeId);
-          edges.forEach(ed => {
-            if (ed.source === activeId) connectedSet.add(ed.target);
-            if (ed.target === activeId) connectedSet.add(ed.source);
-          });
-        }
-
-        edges.forEach(ed => {
-          const a = nodes.find(n => n.id === ed.source);
-          const b = nodes.find(n => n.id === ed.target);
-          if (!a || !b) return;
-          const highlight = activeId && (ed.source === activeId || ed.target === activeId);
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.strokeStyle = highlight ? 'rgba(251, 191, 36, 0.7)' : activeId ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.14)';
-          ctx.lineWidth = (highlight ? 1.5 : 1) / graphSim.zoom;
-          ctx.stroke();
-        });
-
-        const colorMap = { collection: '#fbbf24', page: '#38bdf8', tag: '#34d399' };
-        nodes.forEach(n => {
-          const dimmed = activeId && !connectedSet.has(n.id);
-          const r = (Math.min(9, 4.5 + n.degree * 0.7)) / Math.sqrt(graphSim.zoom);
-          ctx.beginPath();
-          ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = colorMap[n.kind] || '#e5e5e5';
-          ctx.globalAlpha = dimmed ? 0.18 : 1;
-          ctx.fill();
-
-          if (graphSim.zoom >= 0.72 || (graphSim.hoverNodeId && connectedSet.has(n.id))) {
-            const fontSize = 9.5 / graphSim.zoom;
-            ctx.font = `500 ${fontSize}px Inter, sans-serif`;
-            ctx.textAlign = 'center';
-            ctx.fillStyle = dimmed ? 'rgba(255,255,255,0.2)' : '#e5e5e5';
-            ctx.fillText(n.label, n.x, n.y + r + (11 / graphSim.zoom));
-          }
-          ctx.globalAlpha = 1;
-        });
-
-        ctx.restore();
-        graphSim.raf = requestAnimationFrame(step);
-      };
-
-      graphSim.raf = requestAnimationFrame(step);
-    }
-
-    function updateGraphSelectedCard(node) {
-      const card = document.getElementById('graphSelectedCard');
-      if (!card || !node) return;
-      card.classList.remove('hidden');
-      const kindNames = { collection: 'Colección', page: 'Hoja', tag: 'Etiqueta' };
-      document.getElementById('graphSelKind').textContent = kindNames[node.kind] || 'Nodo';
-      document.getElementById('graphSelTitle').textContent = node.label;
-      document.getElementById('graphSelOpenBtn').onclick = () => {
-        if (node.kind === 'collection') navigate('collection', node.targetId);
-        else if (node.kind === 'page') openPage(node.targetId);
-        else if (node.kind === 'tag') navigate('tag', node.targetId);
-      };
+    function focusQuickComposer() {
+      const inp = document.getElementById('quickComposerInput');
+      if (inp) inp.focus();
+      else { currentScale = 'day'; currentView = 'scale'; renderAll(); setTimeout(() => document.getElementById('quickComposerInput')?.focus(), 50); }
     }
 
     function openCollectionModal(colId = null) {
       editingCollectionId = colId;
       const modal = document.getElementById('collectionModal');
-      const titleEl = document.getElementById('colModalTitle');
-      const nameInp = document.getElementById('colNameInput');
-      const parentSel = document.getElementById('colParentSelect');
+      const col = state.collections.find(c => c.id === colId);
+      document.getElementById('colModalTitle').textContent = col ? 'Editar colección' : 'Nueva colección';
+      document.getElementById('colNameInput').value = col ? col.name : '';
       const delBtn = document.getElementById('colDeleteBtn');
-
-      const editing = colId ? state.collections.find(c => c.id === colId) : null;
-      titleEl.textContent = editing ? 'Editar colección' : 'Nueva colección';
-      nameInp.value = editing ? editing.name : '';
-      delBtn.classList.toggle('hidden', !editing);
-
-      const excludeIds = editing ? getDescendantCollectionIds(editing.id) : [];
-      parentSel.innerHTML = `<option value="">Ninguna (Raíz)</option>` +
-        state.collections
-          .filter(c => !excludeIds.includes(c.id))
-          .map(c => `<option value="${c.id}" ${editing && editing.parentId === c.id ? 'selected' : ''}>${escapeHtml(getCollectionPath(c.id))}</option>`)
-          .join('');
-
+      if (col) delBtn.classList.remove('hidden'); else delBtn.classList.add('hidden');
+      const sel = document.getElementById('colParentSelect');
+      sel.innerHTML = '<option value="">Ninguna (raíz)</option>' +
+        state.collections.filter(c => c.id !== colId).map(c => `<option value="${c.id}" ${col && col.parentId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
-      setTimeout(() => nameInp.focus(), 20);
     }
 
     function closeCollectionModal() {
       const modal = document.getElementById('collectionModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      editingCollectionId = null;
     }
 
     function saveCollectionModal() {
@@ -3328,34 +1545,23 @@
       }
       saveState();
       closeCollectionModal();
-      render();
+      renderAll();
     }
 
     function deleteActiveModalCollection() {
       if (!editingCollectionId) return;
-      const ids = getDescendantCollectionIds(editingCollectionId);
-      state.entries.forEach(e => {
-        if (e.collectionId && ids.includes(e.collectionId)) e.collectionId = null;
-      });
-      state.collections = state.collections.filter(c => !ids.includes(c.id));
-      if (ui.route === 'collection' && ids.includes(ui.activeCollectionId)) {
-        ui.route = 'journal';
-        ui.timeScale = 'day';
-      }
+      state.collections = state.collections.filter(c => c.id !== editingCollectionId);
       saveState();
       closeCollectionModal();
-      render();
-      showToast('Colección eliminada');
+      navigate('scale');
     }
 
     function openCalendarJump() {
-      const ref = parseIsoDate(ui.selectedDate);
-      ui.calViewYear = ref.getFullYear();
-      ui.calViewMonth = ref.getMonth();
+      calModalMonthDate = parseIsoDate(currentDate);
+      renderCalModal();
       const m = document.getElementById('calendarModal');
       m.classList.remove('hidden');
       m.classList.add('flex');
-      renderCalendarModal();
     }
 
     function closeCalendarJump() {
@@ -3365,277 +1571,94 @@
     }
 
     function shiftCalModalMonth(delta) {
-      ui.calViewMonth += delta;
-      if (ui.calViewMonth < 0) { ui.calViewMonth = 11; ui.calViewYear--; }
-      if (ui.calViewMonth > 11) { ui.calViewMonth = 0; ui.calViewYear++; }
-      renderCalendarModal();
+      calModalMonthDate.setMonth(calModalMonthDate.getMonth() + delta);
+      renderCalModal();
     }
 
     function jumpToToday() {
-      ui.selectedDate = toIsoDate(new Date());
-      ui.route = 'journal';
-      ui.timeScale = 'day';
+      currentDate = toIsoDate(new Date());
       closeCalendarJump();
-      render();
+      renderAll();
     }
 
-    function renderCalendarModal() {
-      document.getElementById('calModalTitle').textContent = `${MONTHS_ES[ui.calViewMonth]} ${ui.calViewYear}`;
-      const firstDay = new Date(ui.calViewYear, ui.calViewMonth, 1).getDay();
+    function renderCalModal() {
+      const y = calModalMonthDate.getFullYear();
+      const m = calModalMonthDate.getMonth();
+      document.getElementById('calModalTitle').textContent = `${MONTHS_ES[m]} ${y}`;
+      const firstDay = new Date(y, m, 1).getDay();
       const offset = firstDay === 0 ? 6 : firstDay - 1;
-      const daysInMonth = new Date(ui.calViewYear, ui.calViewMonth + 1, 0).getDate();
-      let html = Array(offset).fill('<div></div>').join('');
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      let html = '<div></div>'.repeat(offset);
       for (let d = 1; d <= daysInMonth; d++) {
-        const dIso = `${ui.calViewYear}-${String(ui.calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const active = dIso === ui.selectedDate;
-        html += `<button onclick="ui.selectedDate='${dIso}'; ui.route='journal'; ui.timeScale='day'; closeCalendarJump(); render()"
-          class="h-8 rounded-xl ${active ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-300 hover:bg-neutral-800'}">${d}</button>`;
+        const iso = `${y}-${String(m + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        const active = iso === currentDate;
+        html += `<button onclick="currentDate='${iso}'; closeCalendarJump(); renderAll();" class="py-1.5 rounded-lg ${active ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-300 hover:bg-neutral-800'}">${d}</button>`;
       }
       document.getElementById('calModalGrid').innerHTML = html;
     }
 
-    function renderSidebar() {
-      const inboxCount = state.entries.filter(e => !e.deleted && !e.date && !e.collectionId && !e.weekScope && !e.monthScope && !e.yearScope && (e.indent || 0) === 0).length;
-      document.getElementById('inboxCountBadge').textContent = inboxCount;
+    function triggerImageUpload(mode, entryId = null) {
+      pendingUploadTarget = { mode, entryId };
+      document.getElementById('hiddenImageInput').click();
+    }
 
-      const todayIso = toIsoDate(new Date());
-      const habDone = state.habits.filter(h => h.logs && h.logs[todayIso]).length;
-      document.getElementById('habitsSummaryBadge').textContent = `${habDone}/${state.habits.length}`;
-
-      const graphCount = state.collections.length + state.entries.filter(e => !e.deleted && e.type === 'page').length;
-      document.getElementById('graphNodesBadge').textContent = graphCount;
-
-      document.querySelectorAll('.scale-tab').forEach(btn => {
-        const active = ui.route === 'journal' && ui.timeScale === btn.dataset.scale;
-        btn.className = `scale-tab py-1.5 text-xs font-medium rounded-xl transition ${active ? 'bg-neutral-100 text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'}`;
-      });
-
-      document.querySelectorAll('.scale-pill').forEach(btn => {
-        const active = ui.route === 'journal' && ui.timeScale === btn.dataset.scale;
-        btn.className = `scale-pill px-4 py-2 rounded-full text-xs font-medium transition ${active ? 'bg-neutral-100 text-neutral-950 font-semibold' : 'text-neutral-400 hover:text-white'}`;
-      });
-
-      const renderColNodes = (parentId = null, depth = 0) => {
-        return state.collections
-          .filter(c => (c.parentId || null) === parentId)
-          .map(col => {
-            const children = state.collections.filter(c => c.parentId === col.id);
-            const active = ui.route === 'collection' && ui.activeCollectionId === col.id;
-            const count = state.entries.filter(e => !e.deleted && e.collectionId === col.id && (e.indent || 0) === 0).length;
-            return `
-              <div>
-                <div draggable="true"
-                  ondragstart="draggedColId='${col.id}'"
-                  ondragover="event.preventDefault()"
-                  ondrop="handleColDrop(event, '${col.id}')"
-                  style="padding-left: ${12 + depth * 14}px"
-                  class="group flex items-center justify-between pr-2 py-2 rounded-2xl text-xs font-medium cursor-pointer transition ${active ? 'bg-neutral-800 text-white' : 'text-neutral-400 hover:bg-neutral-800/60 hover:text-neutral-200'}">
-                  <div onclick="navigate('collection', '${col.id}')" class="flex items-center gap-1.5 min-w-0 flex-1">
-                    ${children.length ? `<button type="button" onclick="event.stopPropagation(); toggleColCollapse('${col.id}')" class="text-neutral-500 hover:text-white">${col.collapsed ? '▸' : '▾'}</button>` : ''}
-                    <span class="truncate">${escapeHtml(col.name)}</span>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <span class="text-[11px] text-neutral-500">${count}</span>
-                    <button type="button" onclick="event.stopPropagation(); openCollectionModal('${col.id}')" class="opacity-0 group-hover:opacity-100 px-1 text-neutral-400 hover:text-white">⋮</button>
-                  </div>
-                </div>
-                ${!col.collapsed && children.length ? renderColNodes(col.id, depth + 1) : ''}
-              </div>
-            `;
-          }).join('');
+    function handleHiddenImageFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        composerPendingImage = reader.result;
+        renderMainBody();
       };
-      document.getElementById('collectionsTree').innerHTML = renderColNodes(null, 0);
-
-      const tagCounts = {};
-      state.entries.forEach(e => {
-        if (!e.deleted && Array.isArray(e.tags)) {
-          e.tags.forEach(t => { tagCounts[t] = (tagCounts[t] || 0) + 1; });
-        }
-      });
-      const tags = Object.keys(tagCounts);
-      document.getElementById('tagsList').innerHTML = tags.map(t => {
-        const active = ui.route === 'tag' && ui.activeTag === t;
-        return `
-          <button onclick="navigate('tag', '${t}')" class="w-full flex items-center justify-between px-3 py-2 rounded-2xl text-xs ${active ? 'bg-neutral-800 text-emerald-400 font-semibold' : 'text-neutral-400 hover:bg-neutral-800/60 hover:text-neutral-200'}">
-            <span>#${escapeHtml(t)}</span>
-            <span class="text-[11px] text-neutral-500">${tagCounts[t]}</span>
-          </button>
-        `;
-      }).join('');
+      reader.readAsDataURL(file);
+      event.target.value = '';
     }
 
-    function toggleColCollapse(colId) {
-      const c = state.collections.find(x => x.id === colId);
-      if (c) { c.collapsed = !c.collapsed; saveState(); renderSidebar(); }
-    }
-
-    function handleColDrop(ev, targetColId) {
-      ev.preventDefault();
-      if (!draggedColId || draggedColId === targetColId) return;
-      const descendants = getDescendantCollectionIds(draggedColId);
-      if (descendants.includes(targetColId)) return;
-      const dragged = state.collections.find(c => c.id === draggedColId);
-      if (dragged) {
-        dragged.parentId = targetColId;
-        const target = state.collections.find(c => c.id === targetColId);
-        if (target) target.collapsed = false;
-        saveState();
-        renderSidebar();
-      }
-      draggedColId = null;
-    }
-
-    function renderHeader() {
-      const sub = document.getElementById('headerSubtitle');
-      const title = document.getElementById('headerTitle');
-      const dateNav = document.getElementById('dateNavGroup');
-      const yearModes = document.getElementById('yearModeControls');
-      const calBtn = document.getElementById('headerCalendarBtn');
-
-      dateNav.classList.add('hidden');
-      yearModes.classList.add('hidden');
-      yearModes.classList.remove('flex');
-      calBtn.classList.remove('hidden');
-
-      if (ui.route === 'journal') {
-        dateNav.classList.remove('hidden');
-        const dObj = parseIsoDate(ui.selectedDate);
-        const todayIso = toIsoDate(new Date());
-        if (ui.timeScale === 'day') {
-          sub.textContent = `${ui.selectedDate === todayIso ? 'HOY · ' : ''}${DAYS_SHORT_ES[dObj.getDay()].toUpperCase()}, ${dObj.getDate()} ${MONTHS_ES[dObj.getMonth()].slice(0,3).toUpperCase()}`;
-          title.textContent = ui.selectedDate === todayIso ? 'Hoy' : `${dObj.getDate()} de ${MONTHS_ES[dObj.getMonth()]}`;
-        } else if (ui.timeScale === 'week') {
-          sub.textContent = `SEMANA · ${dObj.getFullYear()}`;
-          title.textContent = 'Esta semana';
-        } else if (ui.timeScale === 'month') {
-          sub.textContent = `MES · ${dObj.getFullYear()}`;
-          title.textContent = MONTHS_ES[dObj.getMonth()];
-        } else if (ui.timeScale === 'year') {
-          sub.textContent = 'VISTA ANUAL';
-          title.textContent = String(dObj.getFullYear());
-          yearModes.classList.remove('hidden');
-          yearModes.classList.add('flex');
-          calBtn.classList.add('hidden');
-
-          document.getElementById('yearModeChronoBtn').className = `w-7 h-7 rounded-lg flex items-center justify-center transition ${ui.yearViewMode === 'chrono' ? 'bg-neutral-100 text-neutral-950' : 'text-neutral-400 hover:text-white'}`;
-          document.getElementById('yearModeGoalsBtn').className = `w-7 h-7 rounded-lg flex items-center justify-center transition ${ui.yearViewMode === 'goals' ? 'bg-neutral-100 text-neutral-950' : 'text-neutral-400 hover:text-white'}`;
-          document.getElementById('yearModeCalendarBtn').className = `w-7 h-7 rounded-lg flex items-center justify-center transition ${ui.yearViewMode === 'calendar' ? 'bg-neutral-100 text-neutral-950' : 'text-neutral-400 hover:text-white'}`;
-        }
-      } else if (ui.route === 'inbox') {
-        sub.textContent = 'CAPTURA RÁPIDA';
-        title.textContent = 'Bandeja de entrada';
-      } else if (ui.route === 'habits') {
-        sub.textContent = 'SEGUIMIENTO MENSUAL';
-        title.textContent = 'Hábitos';
-      } else if (ui.route === 'graph') {
-        sub.textContent = 'MAPA DE CONEXIONES';
-        title.textContent = 'Grafo';
-      } else if (ui.route === 'collection') {
-        const col = state.collections.find(c => c.id === ui.activeCollectionId);
-        sub.textContent = 'COLECCIÓN';
-        title.textContent = col ? col.name : 'Colección';
-      } else if (ui.route === 'tag') {
-        sub.textContent = 'ETIQUETA';
-        title.textContent = `#${ui.activeTag || ''}`;
-      } else if (ui.route === 'page') {
-        const page = state.entries.find(e => e.id === ui.activePageId);
-        sub.textContent = 'HOJA';
-        title.textContent = page ? page.title : 'Hoja';
-      } else if (ui.route === 'entryDetail') {
-        const ent = state.entries.find(e => e.id === ui.activeEntryId);
-        sub.textContent = 'DETALLE Y PROPIEDADES';
-        title.textContent = ent ? (ent.title || 'Imagen') : 'Detalle';
-      } else if (ui.route === 'trash') {
-        sub.textContent = 'ARCHIVO';
-        title.textContent = 'Papelera';
-      }
-    }
-
-    function renderMainBody() {
-      const body = document.getElementById('mainBody');
-      if (ui.route === 'journal') {
-        if (ui.timeScale === 'day') body.innerHTML = renderJournalDayView();
-        else if (ui.timeScale === 'week') body.innerHTML = renderJournalWeekView();
-        else if (ui.timeScale === 'month') body.innerHTML = renderJournalMonthView();
-        else if (ui.timeScale === 'year') body.innerHTML = renderJournalYearView();
-      } else if (ui.route === 'inbox') {
-        body.innerHTML = renderInboxView();
-      } else if (ui.route === 'habits') {
-        body.innerHTML = renderHabitsView();
-      } else if (ui.route === 'graph') {
-        body.innerHTML = renderGraphView();
-        initGraphSimulation();
-      } else if (ui.route === 'collection') {
-        body.innerHTML = renderCollectionView();
-      } else if (ui.route === 'tag') {
-        body.innerHTML = renderTagView();
-      } else if (ui.route === 'page') {
-        body.innerHTML = renderPageEditorView();
-      } else if (ui.route === 'entryDetail') {
-        body.innerHTML = renderEntryDetailView();
-      } else if (ui.route === 'trash') {
-        body.innerHTML = renderTrashView();
-      }
-
-      if (keepQuickInputFocused) {
-        keepQuickInputFocused = false;
-        const inp = document.getElementById('quickInlineInput');
-        if (inp) {
-          inp.focus({ preventScroll: true });
-          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    function handleComposerPaste(event) {
+      const items = event.clipboardData && event.clipboardData.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          const reader = new FileReader();
+          reader.onload = () => {
+            composerPendingImage = reader.result;
+            renderMainBody();
+          };
+          reader.readAsDataURL(file);
         }
       }
     }
 
-    function render() {
+    function openImageLightbox(src) {
+      document.getElementById('imageLightboxImg').src = src;
+      const lb = document.getElementById('imageLightbox');
+      lb.classList.remove('hidden');
+      lb.classList.add('flex');
+    }
+
+    function closeImageLightbox() {
+      const lb = document.getElementById('imageLightbox');
+      lb.classList.add('hidden');
+      lb.classList.remove('flex');
+    }
+
+    function closeHabitHistoryModal() {
+      const m = document.getElementById('habitHistoryModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function renderAll() {
       renderSidebar();
       renderHeader();
       renderMainBody();
+      updateDriveUiStatus();
     }
 
-    document.addEventListener('focusin', (ev) => {
-      const t = ev.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
-        document.body.classList.add('keyboard-open');
-        setTimeout(() => {
-          if (document.activeElement === t) {
-            t.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        }, 180);
-      }
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
     });
-
-    document.addEventListener('focusout', () => {
-      setTimeout(() => {
-        const a = document.activeElement;
-        if (!a || (a.tagName !== 'INPUT' && a.tagName !== 'TEXTAREA' && !a.isContentEditable)) {
-          document.body.classList.remove('keyboard-open');
-        }
-      }, 120);
-    });
-
-    document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        closeImageLightbox();
-        closeDriveModal();
-        closeCollectionModal();
-        closeCalendarJump();
-        closeHabitHistoryModal();
-      }
-    });
-
-    window.onload = function () {
-      updateDriveStatusUI();
-      render();
-      // Reconexión silenciosa en segundo plano si ya se vinculó previamente en este dispositivo
-      if (driveCfg.clientId && driveCfg.folderId) {
-        setTimeout(() => {
-          if (window.google && window.google.accounts) {
-            requestDriveAccessToken('none', () => syncNowWithDrive(false));
-          }
-        }, 1200);
-      }
-    };
   </script>
-
-</body></html>
+</body>
+</html>
