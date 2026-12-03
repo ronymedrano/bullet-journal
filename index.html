@@ -182,6 +182,20 @@
         <button onclick="setFilterType('page')" data-ftype="page" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">📄 Hojas</button>
         <button onclick="toggleFilterUrgent()" id="filterUrgentBtn" class="px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">! Urgentes</button>
       </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs pt-0.5">
+        <span class="text-neutral-500">Filtrar por:</span>
+        <select id="filterCollectionSelect" onchange="setFilterCollection(this.value)" class="bg-[#1d1d1d] rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
+          <option value="all">Todas las colecciones</option>
+        </select>
+        <select id="filterDatePresetSelect" onchange="setFilterDatePreset(this.value)" class="bg-[#1d1d1d] rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
+          <option value="all">Cualquier fecha</option>
+          <option value="today">Hoy</option>
+          <option value="week">Esta semana</option>
+          <option value="month">Este mes</option>
+          <option value="nodate">Sin fecha</option>
+        </select>
+        <input id="filterExactDateInput" type="date" onchange="setFilterExactDate(this.value)" class="bg-[#1d1d1d] rounded-xl px-2.5 py-1 text-neutral-300 focus:outline-none">
+      </div>
     </div>
 
     <!-- Cuerpo dinámico principal -->
@@ -826,6 +840,10 @@
     let searchQuery = '';
     let filterType = 'all';
     let filterUrgentOnly = false;
+    let filterCollectionId = 'all';
+    let filterDatePreset = 'all';
+    let filterExactDate = '';
+    let filterPanelOpen = false;
     let composerBulletType = 'task';
     let composerUrgent = false;
     let composerCollectionId = null;
@@ -857,7 +875,9 @@
       const bar = document.getElementById('searchFilterBar');
       const btn = document.getElementById('headerFilterBtn');
       const willOpen = focusInput ? true : bar.classList.contains('hidden');
+      filterPanelOpen = willOpen;
       if (willOpen) {
+        updateFilterCollectionOptions();
         bar.classList.remove('hidden');
         if (btn) btn.classList.add('bg-neutral-800', 'text-white');
         if (focusInput) document.getElementById('searchInput').focus();
@@ -865,59 +885,38 @@
         bar.classList.add('hidden');
         if (btn) btn.classList.remove('bg-neutral-800', 'text-white');
       }
+      renderMainBody();
     }
 
-    function toggleDesktopSidebar() {
-      desktopSidebarCollapsed = !desktopSidebarCollapsed;
-      const sb = document.getElementById('sidebar');
-      const exp = document.getElementById('desktopExpandBtn');
-      const nav = document.getElementById('bottomFloatingNav');
-      if (desktopSidebarCollapsed) {
-        sb.classList.add('lg:w-0', 'lg:p-0');
-        exp.classList.remove('hidden');
-        exp.classList.add('lg:flex');
-        nav.classList.remove('lg:left-72');
-      } else {
-        sb.classList.remove('lg:w-0', 'lg:p-0');
-        exp.classList.add('hidden');
-        exp.classList.remove('lg:flex');
-        nav.classList.add('lg:left-72');
+    function updateFilterCollectionOptions() {
+      const sel = document.getElementById('filterCollectionSelect');
+      if (!sel) return;
+      sel.innerHTML = '<option value="all">Todas las colecciones</option>' +
+        state.collections.map(c => `<option value="${c.id}" ${filterCollectionId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+    }
+
+    function setFilterCollection(val) {
+      filterCollectionId = val || 'all';
+      renderMainBody();
+    }
+
+    function setFilterDatePreset(val) {
+      filterDatePreset = val || 'all';
+      if (val !== 'all') {
+        filterExactDate = '';
+        const exactEl = document.getElementById('filterExactDateInput');
+        if (exactEl) exactEl.value = '';
       }
+      renderMainBody();
     }
 
-    function navigate(view, param = null) {
-      currentView = view;
-      if (view === 'collection') activeCollectionId = param;
-      if (view === 'tag') activeTag = param;
-      if (view === 'page') activePageId = param;
-      toggleSidebar(false);
-      renderAll();
-    }
-
-    function setTimeScale(scale) {
-      currentScale = scale;
-      currentView = 'scale';
-      toggleSidebar(false);
-      renderAll();
-    }
-
-    function setYearViewMode(mode) {
-      yearViewMode = mode;
-      renderAll();
-    }
-
-    function shiftDate(delta) {
-      const d = parseIsoDate(currentDate);
-      if (currentScale === 'day') d.setDate(d.getDate() + delta);
-      else if (currentScale === 'week') d.setDate(d.getDate() + delta * 7);
-      else if (currentScale === 'month') d.setMonth(d.getMonth() + delta);
-      else if (currentScale === 'year') d.setFullYear(d.getFullYear() + delta);
-      currentDate = toIsoDate(d);
-      renderAll();
-    }
-
-    function handleSearchInput(val) {
-      searchQuery = val.trim().toLowerCase();
+    function setFilterExactDate(val) {
+      filterExactDate = val || '';
+      if (val) {
+        filterDatePreset = 'all';
+        const presetEl = document.getElementById('filterDatePresetSelect');
+        if (presetEl) presetEl.value = 'all';
+      }
       renderMainBody();
     }
 
@@ -945,7 +944,16 @@
       searchQuery = '';
       filterType = 'all';
       filterUrgentOnly = false;
+      filterCollectionId = 'all';
+      filterDatePreset = 'all';
+      filterExactDate = '';
       document.getElementById('searchInput').value = '';
+      const colSel = document.getElementById('filterCollectionSelect');
+      const dateSel = document.getElementById('filterDatePresetSelect');
+      const exactEl = document.getElementById('filterExactDateInput');
+      if (colSel) colSel.value = 'all';
+      if (dateSel) dateSel.value = 'all';
+      if (exactEl) exactEl.value = '';
       setFilterType('all');
       document.getElementById('filterUrgentBtn').className = 'px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300';
       renderMainBody();
@@ -1210,6 +1218,10 @@
       composerPendingImage = null;
       saveState();
       renderAll();
+      setTimeout(() => {
+        const nextInput = document.getElementById('quickComposerInput');
+        if (nextInput) nextInput.focus();
+      }, 10);
     }
 
     function createNewPageEntry(defaultDate, defaultColId) {
@@ -1235,6 +1247,7 @@
       const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
       const children = getActiveEntries().filter(ch => ch.parentId === e.id);
       const isDone = e.status === 'done';
+      const showMeta = filterPanelOpen || Boolean(searchQuery) || filterCollectionId !== 'all' || filterDatePreset !== 'all' || Boolean(filterExactDate);
       const dateLabel = e.date ? (() => {
         const d = parseIsoDate(e.date);
         return `${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)}`;
@@ -1251,11 +1264,13 @@
                 : `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(e.text)}</div>`
               }
               ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="mt-2 max-h-40 rounded-xl cursor-zoom-in">` : ''}
-              <div class="flex items-center gap-2 mt-1 flex-wrap">
-                ${cols.map(c => `<button onclick="navigate('collection', '${c.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(c.name)}</button>`).join('')}
-                ${dateLabel && currentView !== 'scale' ? `<span class="text-[11px] text-neutral-600">${dateLabel}</span>` : ''}
-                ${e.urgent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 font-medium">Urgente</span>' : ''}
-              </div>
+              ${(showMeta && (cols.length || dateLabel)) || e.urgent ? `
+                <div class="flex items-center gap-2 mt-1 flex-wrap">
+                  ${showMeta ? cols.map(c => `<button onclick="navigate('collection', '${c.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(c.name)}</button>`).join('') : ''}
+                  ${showMeta && dateLabel ? `<span class="text-[11px] text-neutral-600">${dateLabel}</span>` : ''}
+                  ${e.urgent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 font-medium">Urgente</span>' : ''}
+                </div>
+              ` : ''}
             </div>
             <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
@@ -1319,9 +1334,19 @@
     }
 
     function applySearchAndFilters(list) {
+      const todayIso = toIsoDate(new Date());
+      const monIso = getMondayIso(todayIso);
+      const sunIso = addDays(monIso, 6);
+      const monthPrefix = todayIso.slice(0, 7);
       return list.filter(e => {
         if (filterType !== 'all' && e.type !== filterType) return false;
         if (filterUrgentOnly && !e.urgent) return false;
+        if (filterCollectionId !== 'all' && !entryBelongsToCollection(e, filterCollectionId)) return false;
+        if (filterExactDate && e.date !== filterExactDate) return false;
+        if (filterDatePreset === 'today' && e.date !== todayIso) return false;
+        if (filterDatePreset === 'week' && (!e.date || e.date < monIso || e.date > sunIso)) return false;
+        if (filterDatePreset === 'month' && (!e.date || !e.date.startsWith(monthPrefix))) return false;
+        if (filterDatePreset === 'nodate' && e.date) return false;
         if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery)) return false;
         return true;
       });
@@ -1422,11 +1447,37 @@
         `;
       } else if (currentView === 'collection') {
         const colItems = active.filter(e => entryBelongsToCollection(e, activeCollectionId));
+        const subCols = state.collections.filter(c => (c.parentId || null) === activeCollectionId);
+        const allActiveRaw = getActiveEntries();
         body.innerHTML = `
-          <div class="max-w-3xl space-y-4">
-            ${renderQuickComposer(null, activeCollectionId)}
-            <div class="space-y-1">
-              ${colItems.length ? colItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Aún no hay elementos en esta colección.</div>'}
+          <div class="max-w-4xl space-y-5">
+            ${subCols.length ? `
+              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                ${subCols.map(sc => {
+                  const scCount = allActiveRaw.filter(e => entryBelongsToCollection(e, sc.id) && !e.parentId).length;
+                  const nestedColsCount = state.collections.filter(c => c.parentId === sc.id).length;
+                  return `
+                    <div onclick="navigate('collection', '${sc.id}')"
+                      class="group bg-[#171717] hover:bg-[#1e1e1e] rounded-2xl p-4 cursor-pointer transition flex flex-col justify-between min-h-[104px]">
+                      <div class="flex items-start justify-between gap-2">
+                        <span class="text-sm font-semibold text-white group-hover:text-neutral-100 line-clamp-2">${escapeHtml(sc.name)}</span>
+                        <button onclick="event.stopPropagation(); openCollectionModal('${sc.id}')" title="Editar"
+                          class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1 transition">✎</button>
+                      </div>
+                      <div class="flex items-center justify-between text-[11px] text-neutral-500 pt-3">
+                        <span>${scCount} ${scCount === 1 ? 'elemento' : 'elementos'}</span>
+                        ${nestedColsCount ? `<span>${nestedColsCount} sub</span>` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+            <div class="max-w-3xl space-y-4">
+              <div class="space-y-1">
+                ${colItems.length ? colItems.map(e => renderEntryRow(e)).join('') : (!subCols.length ? '<div class="text-xs text-neutral-500 py-3 px-2">Aún no hay elementos en esta colección.</div>' : '')}
+              </div>
+              ${renderQuickComposer(null, activeCollectionId)}
             </div>
           </div>
         `;
