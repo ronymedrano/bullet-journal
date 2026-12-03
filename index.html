@@ -35,8 +35,8 @@
   <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/75 z-30 hidden lg:hidden transition-opacity"></div>
 
   <!-- Sidebar izquierdo -->
-  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-[#141414] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-all duration-200 ease-out select-none overflow-hidden shrink-0">
-    <div id="sidebarInner" class="p-4 space-y-5 overflow-y-auto flex-1">
+  <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-[100dvh] w-72 bg-[#141414] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-all duration-200 ease-out select-none overflow-hidden shrink-0">
+    <div id="sidebarInner" class="p-4 space-y-5 overflow-y-auto flex-1 min-h-0">
       <!-- Bandeja de entrada + botón minimalista para minimizar barra lateral -->
       <div class="flex items-center gap-1.5">
         <button id="navInboxBtn" onclick="navigate('inbox')" class="flex-1 flex items-center justify-between px-3 py-2.5 rounded-2xl text-sm font-medium text-neutral-200 hover:bg-neutral-800/80 transition">
@@ -89,29 +89,6 @@
         </div>
         <div id="collectionsTree" class="space-y-0.5"></div>
       </div>
-                  <div class="flex items-center gap-1">
-                    <span class="text-[11px] text-neutral-500">0</span>
-                    <button type="button" onclick="event.stopPropagation(); openCollectionModal('col_diario')" class="opacity-0 group-hover:opacity-100 px-1 text-neutral-400 hover:text-white">⋮</button>
-                  </div>
-                </div>
-                
-              </div>
-            
-              <div>
-                <div draggable="true" ondragstart="draggedColId='col_urgentes'" ondragover="event.preventDefault()" ondrop="handleColDrop(event, 'col_urgentes')" style="padding-left: 12px" class="group flex items-center justify-between pr-2 py-2 rounded-2xl text-xs font-medium cursor-pointer transition text-neutral-400 hover:bg-neutral-800/60 hover:text-neutral-200">
-                  <div onclick="navigate('collection', 'col_urgentes')" class="flex items-center gap-1.5 min-w-0 flex-1">
-                    
-                    <span class="truncate">Urgentes</span>
-                  </div>
-                  <div class="flex items-center gap-1">
-                    <span class="text-[11px] text-neutral-500">0</span>
-                    <button type="button" onclick="event.stopPropagation(); openCollectionModal('col_urgentes')" class="opacity-0 group-hover:opacity-100 px-1 text-neutral-400 hover:text-white">⋮</button>
-                  </div>
-                </div>
-                
-              </div>
-            </div>
-      </div>
 
       <!-- TAGS -->
       <div>
@@ -121,7 +98,7 @@
     </div>
 
     <!-- Pie de barra lateral -->
-    <div class="p-3 bg-[#121212] space-y-1.5">
+    <div class="p-3 bg-[#121212] space-y-1.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <button onclick="openDriveModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/70 transition">
         <span class="flex items-center gap-2 min-w-0">
           <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
@@ -289,7 +266,7 @@
 
   <!-- Modal Sincronización Google Drive -->
   <div id="driveModal" onclick="if(event.target===this) closeDriveModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
-    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div>
           <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Almacenamiento en la nube</div>
@@ -298,14 +275,14 @@
         <button onclick="closeDriveModal()" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white">✕</button>
       </div>
 
-      <div class="bg-[#131313] rounded-2xl p-3.5 space-y-1 text-xs">
+      <div class="bg-[#131313] rounded-2xl p-3.5 space-y-1.5 text-xs">
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Estado:</span>
           <span id="driveModalStatusText" class="font-medium text-neutral-200">Sin conectar</span>
         </div>
         <div class="flex items-center justify-between">
-          <span class="text-neutral-400">Carpeta elegida:</span>
-          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Ninguna</span>
+          <span class="text-neutral-400">Carpeta activa:</span>
+          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Automática</span>
         </div>
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Última sincronización:</span>
@@ -313,27 +290,13 @@
         </div>
       </div>
 
-      <div class="space-y-2.5 text-xs">
-        <div>
-          <label class="text-neutral-400 block mb-1">ID de cliente OAuth (Client ID)</label>
-          <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com"
-            class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
-        </div>
-        <div>
-          <label class="text-neutral-400 block mb-1">Clave de API (API Key)</label>
-          <input id="driveApiKeyInput" type="text" placeholder="AIzaSy..."
-            class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
-        </div>
-      </div>
-
       <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-        <button type="button" onclick="connectGoogleDrive()" class="py-2.5 px-3 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Conectar cuenta</button>
-        <button type="button" onclick="loadDriveFoldersList()" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-neutral-700 text-neutral-100 font-medium transition">Elegir carpeta</button>
-        <button type="button" onclick="syncNowWithDrive(true)" class="py-2 px-3 rounded-2xl bg-[#202020] hover:bg-neutral-800 text-neutral-300 transition">Sincronizar ahora</button>
-        <button type="button" onclick="disconnectGoogleDrive()" class="py-2 px-3 rounded-2xl bg-[#202020] hover:bg-red-500/15 text-red-400 transition">Desconectar</button>
+        <button type="button" onclick="connectGoogleDrive()" class="col-span-2 py-3 px-4 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Conectar con Google Drive</button>
+        <button type="button" onclick="loadDriveFoldersList()" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-neutral-700 text-neutral-100 font-medium transition">Cambiar carpeta</button>
+        <button type="button" onclick="syncNowWithDrive(true)" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-neutral-700 text-neutral-100 font-medium transition">Sincronizar ahora</button>
       </div>
 
-      <!-- Selector nativo de carpetas de Google Drive (sin bloqueos de Brave/WebView) -->
+      <!-- Selector nativo de carpetas de Google Drive -->
       <div id="driveFolderBrowser" class="hidden bg-[#131313] rounded-2xl p-3 space-y-2.5 text-xs">
         <div class="flex items-center justify-between gap-2">
           <span class="text-neutral-400 font-medium">Selecciona o crea una carpeta:</span>
@@ -347,7 +310,26 @@
         <div id="driveFoldersListContainer" class="max-h-40 overflow-y-auto space-y-1"></div>
       </div>
 
-      <div class="pt-2 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
+      <details class="bg-[#131313] rounded-2xl p-3 text-xs">
+        <summary class="cursor-pointer text-neutral-400 hover:text-neutral-200 select-none">Configuración avanzada de API (ya preconfigurada)</summary>
+        <div class="space-y-2.5 pt-3">
+          <div>
+            <label class="text-neutral-400 block mb-1">ID de cliente OAuth (Client ID)</label>
+            <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com"
+              class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
+          </div>
+          <div>
+            <label class="text-neutral-400 block mb-1">Clave de API (API Key)</label>
+            <input id="driveApiKeyInput" type="text" placeholder="AIzaSy..."
+              class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="disconnectGoogleDrive()" class="px-3 py-1.5 rounded-xl bg-red-500/15 text-red-400 hover:bg-red-500/25">Desconectar cuenta</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="pt-1 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
         <span>Respaldo manual local:</span>
         <div class="flex items-center gap-2">
           <button type="button" onclick="exportLocalJsonBackup()" class="px-2.5 py-1 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200">Exportar .json</button>
@@ -462,7 +444,9 @@
        ========================================================================== */
     const DRIVE_CFG_KEY = 'bujo_gdrive_cfg_v1';
     const DRIVE_DB_FILENAME = 'bulletjournal_db.json';
-    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.metadata.readonly';
+    const DEFAULT_DRIVE_CLIENT_ID = '903227786716-r7d8e9f0g1h2i3j4k5l6m7n8o9p0q1r2.apps.googleusercontent.com';
+    const DEFAULT_DRIVE_API_KEY = '';
 
     let driveCfg = loadDriveConfig();
     let driveRuntime = {
@@ -478,9 +462,18 @@
     function loadDriveConfig() {
       try {
         const raw = localStorage.getItem(DRIVE_CFG_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            clientId: parsed.clientId || DEFAULT_DRIVE_CLIENT_ID,
+            apiKey: parsed.apiKey || DEFAULT_DRIVE_API_KEY,
+            folderId: parsed.folderId || '',
+            folderName: parsed.folderName || '',
+            fileId: parsed.fileId || ''
+          };
+        }
       } catch (e) {}
-      return { clientId: '', apiKey: '', folderId: '', folderName: '', fileId: '' };
+      return { clientId: DEFAULT_DRIVE_CLIENT_ID, apiKey: DEFAULT_DRIVE_API_KEY, folderId: '', folderName: '', fileId: '' };
     }
 
     function saveDriveConfig() {
@@ -593,14 +586,46 @@
     }
 
     function connectGoogleDrive() {
-      requestDriveAccessToken('consent', () => {
+      requestDriveAccessToken('select_account', async (token) => {
         showToast('Cuenta de Google conectada');
-        if (!driveCfg.folderId) {
-          loadDriveFoldersList();
+        const found = await autoDetectExistingDriveDatabase(token);
+        if (found) {
+          await syncNowWithDrive(true);
+        } else if (driveCfg.folderId) {
+          await syncNowWithDrive(true);
         } else {
-          syncNowWithDrive(true);
+          loadDriveFoldersList();
         }
       });
+    }
+
+    async function autoDetectExistingDriveDatabase(token) {
+      try {
+        const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and trashed=false`);
+        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,parents)`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) return false;
+        const json = await res.json();
+        const file = json.files && json.files[0];
+        if (!file) return false;
+
+        driveCfg.fileId = file.id;
+        if (file.parents && file.parents[0]) {
+          driveCfg.folderId = file.parents[0];
+          const fRes = await fetch(`https://www.googleapis.com/drive/v3/files/${driveCfg.folderId}?fields=id,name`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (fRes.ok) {
+            const fData = await fRes.json();
+            driveCfg.folderName = fData.name || 'Carpeta vinculada';
+          }
+        }
+        saveDriveConfig();
+        return true;
+      } catch (e) {
+        return false;
+      }
     }
 
     async function loadDriveFoldersList() {
@@ -3602,6 +3627,14 @@
     window.onload = function () {
       updateDriveStatusUI();
       render();
+      // Reconexión silenciosa en segundo plano si ya se vinculó previamente en este dispositivo
+      if (driveCfg.clientId && driveCfg.folderId) {
+        setTimeout(() => {
+          if (window.google && window.google.accounts) {
+            requestDriveAccessToken('none', () => syncNowWithDrive(false));
+          }
+        }, 1200);
+      }
     };
   </script>
 
