@@ -855,6 +855,72 @@
     let habitHistoryYear = new Date().getFullYear();
     let pendingUploadTarget = { mode: 'composer', entryId: null };
     let desktopSidebarCollapsed = false;
+    let slashMenuItems = [];
+    let slashMenuSelectedIndex = 0;
+
+    function navigate(view, param = null) {
+      currentView = view;
+      if (view === 'collection') {
+        activeCollectionId = param;
+        composerCollectionId = param;
+      } else if (view === 'tag') {
+        activeTag = param;
+      } else if (view === 'page') {
+        activePageId = param;
+      }
+      if (window.innerWidth < 1024) toggleSidebar(false);
+      renderAll();
+    }
+
+    function setTimeScale(scale) {
+      currentScale = scale;
+      currentView = 'scale';
+      if (window.innerWidth < 1024) toggleSidebar(false);
+      renderAll();
+    }
+
+    function shiftDate(delta) {
+      if (currentScale === 'day') {
+        currentDate = addDays(currentDate, delta);
+      } else if (currentScale === 'week') {
+        currentDate = addDays(currentDate, delta * 7);
+      } else if (currentScale === 'month') {
+        const d = parseIsoDate(currentDate);
+        d.setMonth(d.getMonth() + delta);
+        currentDate = toIsoDate(d);
+      } else if (currentScale === 'year') {
+        const d = parseIsoDate(currentDate);
+        d.setFullYear(d.getFullYear() + delta);
+        currentDate = toIsoDate(d);
+      }
+      renderAll();
+    }
+
+    function setYearViewMode(mode) {
+      yearViewMode = mode;
+      renderAll();
+    }
+
+    function handleSearchInput(val) {
+      searchQuery = String(val || '').trim().toLowerCase();
+      renderMainBody();
+    }
+
+    function toggleDesktopSidebar() {
+      desktopSidebarCollapsed = !desktopSidebarCollapsed;
+      const sb = document.getElementById('sidebar');
+      const expandBtn = document.getElementById('desktopExpandBtn');
+      const bottomNav = document.getElementById('bottomFloatingNav');
+      if (desktopSidebarCollapsed) {
+        sb.classList.add('lg:w-0', 'lg:opacity-0', 'lg:pointer-events-none');
+        if (expandBtn) { expandBtn.classList.remove('hidden'); expandBtn.classList.add('lg:flex'); }
+        if (bottomNav) bottomNav.classList.remove('lg:left-72');
+      } else {
+        sb.classList.remove('lg:w-0', 'lg:opacity-0', 'lg:pointer-events-none');
+        if (expandBtn) { expandBtn.classList.add('hidden'); expandBtn.classList.remove('lg:flex'); }
+        if (bottomNav) bottomNav.classList.add('lg:left-72');
+      }
+    }
 
     function toggleSidebar(forceState = null) {
       const sb = document.getElementById('sidebar');
@@ -1132,16 +1198,20 @@
     function renderQuickComposer(defaultDate = null, defaultColId = null) {
       const showExtra = composerOptionsOpen || Boolean(composerPendingImage);
       return `
-        <div class="bg-[#181818] rounded-2xl p-3 space-y-2.5">
+        <div class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
+          <!-- Menú flotante de comandos / y @ -->
+          <div id="composerSlashMenu" class="hidden absolute bottom-full left-3 mb-2 w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl z-30 space-y-0.5"></div>
+
           <div class="flex items-center gap-2.5">
             <button type="button" onclick="cycleComposerBulletType()" title="Cambiar tipo (• Tarea, — Nota, ○ Evento)"
               class="w-7 h-7 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 text-sm font-bold flex items-center justify-center shrink-0">
               ${composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•'}
             </button>
             <input id="quickComposerInput" type="text"
-              onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}'); }"
+              oninput="handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
+              onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               onpaste="handleComposerPaste(event)"
-              placeholder="Escribe aquí, pega imagen (Ctrl+V) o usa @colección / #tag..."
+              placeholder="Escribe aquí, usa /comando, @colección o pega imagen..."
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none">
             <button type="button" onclick="triggerImageUpload('composer')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
@@ -1175,6 +1245,124 @@
       `;
     }
 
+    const SLASH_COMMANDS = [
+      { key: 'casilla', aliases: ['casilla', 'tarea', 'todo'], icon: '•', label: 'Casilla / Tarea', action: 'task' },
+      { key: 'nota', aliases: ['nota', 'note'], icon: '—', label: 'Nota rápida', action: 'note' },
+      { key: 'evento', aliases: ['evento', 'event'], icon: '○', label: 'Evento', action: 'event' },
+      { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: '📄', label: 'Nueva hoja / página', action: 'page' },
+      { key: 'urgente', aliases: ['urgente', 'prioridad'], icon: '!', label: 'Marcar urgente', action: 'urgent' },
+      { key: 'imagen', aliases: ['imagen', 'foto'], icon: '🖼', label: 'Adjuntar imagen', action: 'image' }
+    ];
+
+    function handleComposerInput(val, defaultDate, defaultColId) {
+      const menu = document.getElementById('composerSlashMenu');
+      if (!menu) return;
+      const slashMatch = val.match(/(?:^|\s)\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]*)$/);
+      const atMatch = val.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
+
+      if (slashMatch) {
+        const q = slashMatch[1].toLowerCase();
+        const filtered = SLASH_COMMANDS.filter(c => !q || c.aliases.some(a => a.startsWith(q)));
+        if (filtered.length) {
+          slashMenuItems = filtered.map(c => ({ kind: 'slash', ...c, defaultDate, defaultColId }));
+          slashMenuSelectedIndex = 0;
+          renderComposerSlashMenu();
+          return;
+        }
+      } else if (atMatch) {
+        const q = atMatch[1].toLowerCase();
+        const filtered = state.collections.filter(c => !q || c.name.toLowerCase().includes(q));
+        if (filtered.length) {
+          slashMenuItems = filtered.map(c => ({ kind: 'col', id: c.id, icon: '@', label: c.name, defaultDate, defaultColId }));
+          slashMenuSelectedIndex = 0;
+          renderComposerSlashMenu();
+          return;
+        }
+      }
+
+      slashMenuItems = [];
+      menu.classList.add('hidden');
+    }
+
+    function renderComposerSlashMenu() {
+      const menu = document.getElementById('composerSlashMenu');
+      if (!menu || !slashMenuItems.length) return;
+      menu.classList.remove('hidden');
+      menu.innerHTML = slashMenuItems.map((item, idx) => `
+        <button type="button" onmousedown="event.preventDefault(); executeSlashMenuItem(${idx})"
+          class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition ${idx === slashMenuSelectedIndex ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800'}">
+          <span class="w-5 text-center font-bold text-neutral-400">${item.icon}</span>
+          <span class="truncate">${escapeHtml(item.label)}</span>
+        </button>
+      `).join('');
+    }
+
+    function handleComposerKeydown(event, defaultDate, defaultColId) {
+      if (slashMenuItems.length > 0) {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          slashMenuSelectedIndex = (slashMenuSelectedIndex + 1) % slashMenuItems.length;
+          renderComposerSlashMenu();
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          slashMenuSelectedIndex = (slashMenuSelectedIndex - 1 + slashMenuItems.length) % slashMenuItems.length;
+          renderComposerSlashMenu();
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          executeSlashMenuItem(slashMenuSelectedIndex);
+          return;
+        }
+        if (event.key === 'Escape') {
+          slashMenuItems = [];
+          document.getElementById('composerSlashMenu')?.classList.add('hidden');
+          return;
+        }
+      }
+
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        submitQuickComposer(defaultDate, defaultColId);
+      }
+    }
+
+    function executeSlashMenuItem(index) {
+      const item = slashMenuItems[index];
+      const input = document.getElementById('quickComposerInput');
+      slashMenuItems = [];
+      document.getElementById('composerSlashMenu')?.classList.add('hidden');
+      if (!item || !input) return;
+
+      if (item.kind === 'slash') {
+        const cleaned = input.value.replace(/(?:^|\s)\/[a-zA-ZáéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        if (item.action === 'page') {
+          createNewPageEntry(item.defaultDate, item.defaultColId, cleaned);
+          return;
+        }
+        if (item.action === 'urgent') {
+          composerUrgent = true;
+        } else if (item.action === 'image') {
+          triggerImageUpload('composer');
+        } else {
+          composerBulletType = item.action;
+        }
+        renderMainBody();
+        setTimeout(() => {
+          const nextInp = document.getElementById('quickComposerInput');
+          if (nextInp) { nextInp.value = cleaned; nextInp.focus(); }
+        }, 10);
+      } else if (item.kind === 'col') {
+        composerCollectionId = item.id;
+        const cleaned = input.value.replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
+        input.value = cleaned ? `${cleaned} ` : '';
+        showToast(`Vinculado a @${item.label}`);
+        input.focus();
+      }
+    }
+
     function cycleComposerBulletType() {
       const order = ['task', 'note', 'event'];
       composerBulletType = order[(order.indexOf(composerBulletType) + 1) % order.length];
@@ -1190,6 +1378,27 @@
       const input = document.getElementById('quickComposerInput');
       let text = (input ? input.value : '').trim();
       if (!text && !composerPendingImage) return;
+
+      const inlineSlash = text.match(/^\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)(?:\s+(.*))?$/);
+      if (inlineSlash) {
+        const cmdWord = inlineSlash[1].toLowerCase();
+        const rest = (inlineSlash[2] || '').trim();
+        const matched = SLASH_COMMANDS.find(c => c.aliases.includes(cmdWord));
+        if (matched) {
+          if (matched.action === 'page') {
+            createNewPageEntry(defaultDate, defaultColId, rest);
+            return;
+          }
+          if (matched.action === 'urgent') composerUrgent = true;
+          else if (['task', 'note', 'event'].includes(matched.action)) composerBulletType = matched.action;
+          text = rest;
+          if (!text && !composerPendingImage) {
+            renderMainBody();
+            setTimeout(() => document.getElementById('quickComposerInput')?.focus(), 10);
+            return;
+          }
+        }
+      }
 
       let resolvedColId = composerCollectionId || defaultColId || null;
       const mentionMatch = text.match(/@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]+)/);
@@ -1224,15 +1433,17 @@
       }, 10);
     }
 
-    function createNewPageEntry(defaultDate, defaultColId) {
+    function createNewPageEntry(defaultDate, defaultColId, customTitle = '') {
+      const resolvedCol = composerCollectionId || defaultColId || null;
       const pg = {
         id: uid('page'),
         type: 'page',
         status: 'open',
-        text: `Hoja ${getActiveEntries().filter(e => e.type === 'page').length + 1}`,
+        text: customTitle || `Hoja ${getActiveEntries().filter(e => e.type === 'page').length + 1}`,
         content: '',
         date: defaultDate || null,
-        collectionId: composerCollectionId || defaultColId || null,
+        collectionId: resolvedCol,
+        collectionIds: resolvedCol ? [resolvedCol] : [],
         urgent: false,
         parentId: null,
         createdAt: Date.now()
@@ -1410,10 +1621,10 @@
         const items = active.filter(e => e.date && e.date.startsWith(ym));
         body.innerHTML = `
           <div class="space-y-4 max-w-3xl">
-            ${renderQuickComposer(currentDate, null)}
             <div class="space-y-1">
               ${items.length ? items.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Sin registros en este mes.</div>'}
             </div>
+            ${renderQuickComposer(currentDate, null)}
           </div>
         `;
       } else if (currentView === 'scale' && currentScale === 'year') {
@@ -1439,10 +1650,10 @@
         const inboxItems = active.filter(e => !e.date && getEntryCollectionIds(e).length === 0);
         body.innerHTML = `
           <div class="max-w-3xl space-y-4">
-            ${renderQuickComposer(null, null)}
             <div class="space-y-1">
               ${inboxItems.length ? inboxItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">La bandeja de entrada está vacía.</div>'}
             </div>
+            ${renderQuickComposer(null, null)}
           </div>
         `;
       } else if (currentView === 'collection') {
@@ -1532,15 +1743,15 @@
         `;
       } else if (currentView === 'graph') {
         const nodes = [
-          ...state.collections.map(c => ({ label: '@' + c.name, count: getActiveEntries().filter(e => e.collectionId === c.id).length })),
-          ...getActiveEntries().filter(e => e.type === 'page').map(p => ({ label: '📄 ' + p.text, count: 1 }))
+          ...state.collections.map(c => ({ label: '@' + c.name, count: getActiveEntries().filter(e => entryBelongsToCollection(e, c.id)).length, colId: c.id })),
+          ...getActiveEntries().filter(e => e.type === 'page').map(p => ({ label: '📄 ' + p.text, count: 1, pageId: p.id }))
         ];
         body.innerHTML = `
           <div class="bg-[#161616] rounded-3xl p-6 min-h-[340px] flex flex-wrap items-center justify-center gap-4">
             ${nodes.length ? nodes.map(n => `
-              <div class="px-4 py-2.5 rounded-2xl bg-[#222222] text-xs font-medium text-neutral-100 shadow">
+              <button onclick="${n.colId ? `navigate('collection','${n.colId}')` : `navigate('page','${n.pageId}')`}" class="px-4 py-2.5 rounded-2xl bg-[#222222] hover:bg-neutral-700 text-xs font-medium text-neutral-100 shadow transition">
                 ${escapeHtml(n.label)} <span class="text-neutral-500 ml-1">${n.count}</span>
-              </div>
+              </button>
             `).join('') : '<div class="text-xs text-neutral-500">Crea colecciones o páginas para ver sus nodos.</div>'}
           </div>
         `;
