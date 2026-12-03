@@ -157,7 +157,11 @@
           </button>
         </div>
 
-        <button onclick="toggleSearchBar()" title="Buscar y filtrar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
+        <button id="headerFilterBtn" onclick="toggleSearchBar()" title="Filtros" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+        </button>
+
+        <button onclick="toggleSearchBar(true)" title="Buscar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
         </button>
       </div>
@@ -826,6 +830,7 @@
     let composerUrgent = false;
     let composerCollectionId = null;
     let composerPendingImage = null;
+    let composerOptionsOpen = false;
     let editingCollectionId = null;
     let calModalMonthDate = new Date();
     let habitHistoryId = null;
@@ -833,15 +838,32 @@
     let pendingUploadTarget = { mode: 'composer', entryId: null };
     let desktopSidebarCollapsed = false;
 
-    function toggleSidebar(open) {
+    function toggleSidebar(forceState = null) {
       const sb = document.getElementById('sidebar');
       const bd = document.getElementById('sidebarBackdrop');
-      if (open) {
+      if (!sb || !bd) return;
+      const isOpen = !sb.classList.contains('-translate-x-full');
+      const next = forceState !== null ? Boolean(forceState) : !isOpen;
+      if (next) {
         sb.classList.remove('-translate-x-full');
         bd.classList.remove('hidden');
       } else {
         sb.classList.add('-translate-x-full');
         bd.classList.add('hidden');
+      }
+    }
+
+    function toggleSearchBar(focusInput = false) {
+      const bar = document.getElementById('searchFilterBar');
+      const btn = document.getElementById('headerFilterBtn');
+      const willOpen = focusInput ? true : bar.classList.contains('hidden');
+      if (willOpen) {
+        bar.classList.remove('hidden');
+        if (btn) btn.classList.add('bg-neutral-800', 'text-white');
+        if (focusInput) document.getElementById('searchInput').focus();
+      } else {
+        bar.classList.add('hidden');
+        if (btn) btn.classList.remove('bg-neutral-800', 'text-white');
       }
     }
 
@@ -894,14 +916,6 @@
       renderAll();
     }
 
-    function toggleSearchBar() {
-      const bar = document.getElementById('searchFilterBar');
-      bar.classList.toggle('hidden');
-      if (!bar.classList.contains('hidden')) {
-        document.getElementById('searchInput').focus();
-      }
-    }
-
     function handleSearchInput(val) {
       searchQuery = val.trim().toLowerCase();
       renderMainBody();
@@ -939,6 +953,22 @@
 
     function getActiveEntries() {
       return state.entries.filter(e => !e.deleted);
+    }
+
+    function entryBelongsToCollection(e, colId) {
+      if (!colId) return false;
+      if (e.collectionId === colId) return true;
+      if (Array.isArray(e.collectionIds) && e.collectionIds.includes(colId)) return true;
+      return false;
+    }
+
+    function getEntryCollectionIds(e) {
+      const ids = [];
+      if (e.collectionId) ids.push(e.collectionId);
+      if (Array.isArray(e.collectionIds)) {
+        e.collectionIds.forEach(id => { if (id && !ids.includes(id)) ids.push(id); });
+      }
+      return ids;
     }
 
     function getBulletSymbol(e) {
@@ -994,7 +1024,7 @@
       function renderColBranch(parentId, depth = 0) {
         const children = state.collections.filter(c => (c.parentId || null) === parentId);
         return children.map(col => {
-          const count = active.filter(e => e.collectionId === col.id && !e.parentId).length;
+          const count = active.filter(e => entryBelongsToCollection(e, col.id) && !e.parentId).length;
           const isSel = currentView === 'collection' && activeCollectionId === col.id;
           const subHtml = col.collapsed ? '' : renderColBranch(col.id, depth + 1);
           return `
@@ -1092,6 +1122,7 @@
     }
 
     function renderQuickComposer(defaultDate = null, defaultColId = null) {
+      const showExtra = composerOptionsOpen || Boolean(composerPendingImage);
       return `
         <div class="bg-[#181818] rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center gap-2.5">
@@ -1102,13 +1133,17 @@
             <input id="quickComposerInput" type="text"
               onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}'); }"
               onpaste="handleComposerPaste(event)"
-              placeholder="Escribe aquí, pega imagen (Ctrl+V) o usa #tag..."
+              placeholder="Escribe aquí, pega imagen (Ctrl+V) o usa @colección / #tag..."
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none">
             <button type="button" onclick="triggerImageUpload('composer')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
             </button>
             <button type="button" onclick="toggleComposerUrgent()" title="Urgente"
               class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 transition ${composerUrgent ? 'bg-amber-400 text-neutral-950' : 'hover:bg-neutral-800 text-neutral-400'}">!</button>
+            <button type="button" onclick="composerOptionsOpen = !composerOptionsOpen; renderMainBody();" title="Opciones de hoja y colección"
+              class="w-8 h-8 rounded-xl flex items-center justify-center transition ${showExtra ? 'bg-neutral-800 text-white' : 'hover:bg-neutral-800 text-neutral-400'}">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+            </button>
           </div>
           ${composerPendingImage ? `
             <div class="relative inline-block">
@@ -1116,16 +1151,18 @@
               <button onclick="composerPendingImage=null; renderMainBody();" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white text-xs">✕</button>
             </div>
           ` : ''}
-          <div class="flex items-center justify-between gap-2 text-[11px] text-neutral-500">
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" onclick="createNewPageEntry('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
-              <select onchange="composerCollectionId = this.value || null" class="bg-[#222222] rounded-lg px-2 py-1 text-neutral-300 focus:outline-none">
-                <option value="">Sin colección</option>
-                ${state.collections.map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
-              </select>
+          ${showExtra ? `
+            <div class="flex items-center justify-between gap-2 text-[11px] text-neutral-500 pt-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="createNewPageEntry('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
+                <select onchange="composerCollectionId = this.value || null" class="bg-[#222222] rounded-lg px-2 py-1 text-neutral-300 focus:outline-none">
+                  <option value="">Sin colección</option>
+                  ${state.collections.map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+              </div>
+              <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Añadir</button>
             </div>
-            <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Añadir</button>
-          </div>
+          ` : ''}
         </div>
       `;
     }
@@ -1143,15 +1180,27 @@
 
     function submitQuickComposer(defaultDate, defaultColId) {
       const input = document.getElementById('quickComposerInput');
-      const text = (input ? input.value : '').trim();
+      let text = (input ? input.value : '').trim();
       if (!text && !composerPendingImage) return;
+
+      let resolvedColId = composerCollectionId || defaultColId || null;
+      const mentionMatch = text.match(/@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]+)/);
+      if (mentionMatch) {
+        const foundCol = state.collections.find(c => c.name.toLowerCase() === mentionMatch[1].toLowerCase());
+        if (foundCol) {
+          resolvedColId = foundCol.id;
+          text = text.replace(mentionMatch[0], '').trim();
+        }
+      }
+
       state.entries.push({
         id: uid('ent'),
         type: composerBulletType,
         status: 'open',
         text: text || 'Imagen adjunta',
         date: defaultDate || null,
-        collectionId: composerCollectionId || defaultColId || null,
+        collectionId: resolvedColId,
+        collectionIds: resolvedColId ? [resolvedColId] : [],
         urgent: composerUrgent,
         image: composerPendingImage || null,
         parentId: null,
@@ -1182,9 +1231,14 @@
     }
 
     function renderEntryRow(e, depth = 0) {
-      const col = state.collections.find(c => c.id === e.collectionId);
+      const colIds = getEntryCollectionIds(e);
+      const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
       const children = getActiveEntries().filter(ch => ch.parentId === e.id);
       const isDone = e.status === 'done';
+      const dateLabel = e.date ? (() => {
+        const d = parseIsoDate(e.date);
+        return `${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)}`;
+      })() : '';
       return `
         <div class="group rounded-xl transition hover:bg-[#191919] px-2.5 py-2" style="margin-left:${depth * 18}px">
           <div class="flex items-start gap-2.5">
@@ -1198,7 +1252,8 @@
               }
               ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="mt-2 max-h-40 rounded-xl cursor-zoom-in">` : ''}
               <div class="flex items-center gap-2 mt-1 flex-wrap">
-                ${col ? `<button onclick="navigate('collection', '${col.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(col.name)}</button>` : ''}
+                ${cols.map(c => `<button onclick="navigate('collection', '${c.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(c.name)}</button>`).join('')}
+                ${dateLabel && currentView !== 'scale' ? `<span class="text-[11px] text-neutral-600">${dateLabel}</span>` : ''}
                 ${e.urgent ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 font-medium">Urgente</span>' : ''}
               </div>
             </div>
@@ -1356,7 +1411,7 @@
           </div>
         `;
       } else if (currentView === 'inbox') {
-        const inboxItems = active.filter(e => !e.date && !e.collectionId);
+        const inboxItems = active.filter(e => !e.date && getEntryCollectionIds(e).length === 0);
         body.innerHTML = `
           <div class="max-w-3xl space-y-4">
             ${renderQuickComposer(null, null)}
@@ -1366,7 +1421,7 @@
           </div>
         `;
       } else if (currentView === 'collection') {
-        const colItems = active.filter(e => e.collectionId === activeCollectionId);
+        const colItems = active.filter(e => entryBelongsToCollection(e, activeCollectionId));
         body.innerHTML = `
           <div class="max-w-3xl space-y-4">
             ${renderQuickComposer(null, activeCollectionId)}
@@ -1385,12 +1440,17 @@
       } else if (currentView === 'page') {
         const pg = state.entries.find(e => e.id === activePageId);
         if (!pg) return;
+        const pageChildren = getActiveEntries().filter(ch => ch.parentId === pg.id);
+        const legacyBlocksText = (!pg.content && Array.isArray(pg.blocks) && pg.blocks.length)
+          ? pg.blocks.map(b => b.text || '').filter(Boolean).join('\n')
+          : (pg.content || '');
         body.innerHTML = `
           <div class="max-w-3xl space-y-4">
             <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
               class="w-full bg-transparent text-2xl font-bold text-white focus:outline-none">
-            <textarea rows="14" oninput="updatePageField('${pg.id}', 'content', this.value)" placeholder="Empieza a escribir en esta hoja..."
-              class="w-full bg-[#161616] rounded-3xl p-5 text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none leading-relaxed">${escapeHtml(pg.content || '')}</textarea>
+            <textarea rows="10" oninput="updatePageField('${pg.id}', 'content', this.value)" placeholder="Empieza a escribir en esta hoja..."
+              class="w-full bg-[#161616] rounded-3xl p-5 text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none leading-relaxed">${escapeHtml(legacyBlocksText)}</textarea>
+            ${pageChildren.length ? `<div class="space-y-1 pt-2">${pageChildren.map(ch => renderEntryRow(ch)).join('')}</div>` : ''}
           </div>
         `;
       } else if (currentView === 'habits') {
