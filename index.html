@@ -924,6 +924,7 @@
     let editingCollectionId = null;
     let assigningEntryId = null;
     let calModalMonthDate = new Date();
+    let habitsMonthDate = new Date();
     let habitHistoryId = null;
     let habitHistoryYear = new Date().getFullYear();
     let pendingUploadTarget = { mode: 'composer', entryId: null };
@@ -2506,29 +2507,77 @@
         if (!pg) return;
         body.innerHTML = renderPageEditorView(pg);
       } else if (currentView === 'habits') {
-        const today = toIsoDate(new Date());
-        const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+        const refD = habitsMonthDate || new Date();
+        const year = refD.getFullYear();
+        const month = refD.getMonth();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDay = new Date(year, month, 1).getDay();
+        const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+        const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const todayIso = toIsoDate(new Date());
+
         body.innerHTML = `
-          <div class="max-w-3xl space-y-4">
-            <div class="flex items-center gap-2">
-              <input id="newHabitInput" type="text" placeholder="Nuevo hábito..." onkeydown="if(event.key==='Enter') addHabit()"
-                class="flex-1 bg-[#181818] rounded-2xl px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none">
-              <button onclick="addHabit()" class="px-4 py-2.5 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold">Añadir</button>
+          <div class="max-w-5xl space-y-5">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <div class="flex-1 flex items-center gap-2">
+                <input id="newHabitInput" type="text" placeholder="Nuevo hábito..." onkeydown="if(event.key==='Enter') addHabit()"
+                  class="flex-1 bg-[#181818] rounded-2xl px-4 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none">
+                <button onclick="addHabit()" class="px-4 py-2.5 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 text-xs font-semibold shrink-0">Añadir</button>
+              </div>
+              <div class="flex items-center justify-between sm:justify-end gap-2 bg-[#181818] px-3 py-1.5 rounded-2xl text-xs">
+                <button onclick="shiftHabitsMonth(-1)" class="w-7 h-7 rounded-xl hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center">‹</button>
+                <span class="font-semibold text-neutral-200 min-w-[110px] text-center">${MONTHS_ES[month]} ${year}</span>
+                <button onclick="shiftHabitsMonth(1)" class="w-7 h-7 rounded-xl hover:bg-neutral-800 text-neutral-300 hover:text-white flex items-center justify-center">›</button>
+              </div>
             </div>
-            <div class="space-y-2">
-              ${state.habits.map(h => `
-                <div class="bg-[#161616] rounded-2xl p-4 flex items-center justify-between gap-3">
-                  <span class="text-sm font-medium text-white truncate">${escapeHtml(h.name)}</span>
-                  <div class="flex items-center gap-1.5">
-                    ${last7.map(iso => {
-                      const done = !!(h.logs && h.logs[iso]);
-                      return `<button onclick="toggleHabitDay('${h.id}', '${iso}')" title="${iso}"
-                        class="w-7 h-7 rounded-lg text-[10px] font-semibold transition ${done ? 'bg-neutral-100 text-neutral-950' : 'bg-[#222222] text-neutral-500'}">${iso.slice(8)}</button>`;
-                    }).join('')}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
+
+            ${state.habits.length ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${state.habits.map(h => {
+                  const logs = h.logs || {};
+                  const monthCount = Object.keys(logs).filter(k => k.startsWith(monthPrefix) && logs[k]).length;
+                  let cellsHtml = '<div></div>'.repeat(startOffset);
+                  for (let d = 1; d <= daysInMonth; d++) {
+                    const iso = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+                    const done = !!logs[iso];
+                    const isToday = iso === todayIso;
+                    cellsHtml += `
+                      <button type="button" onclick="toggleHabitDay('${h.id}', '${iso}')" title="${iso}"
+                        class="aspect-square rounded-xl text-[11px] font-semibold flex items-center justify-center transition ${done ? 'bg-neutral-100 text-neutral-950 shadow-sm' : 'bg-[#212121] text-neutral-400 hover:bg-neutral-700 hover:text-white'} ${isToday && !done ? 'ring-1 ring-neutral-500' : ''}">
+                        ${d}
+                      </button>
+                    `;
+                  }
+                  return `
+                    <div class="bg-[#161616] rounded-3xl p-4 sm:p-5 space-y-3.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <button type="button" onclick="openHabitHistoryModal('${h.id}')" title="Ver historial anual"
+                          class="text-left text-base font-bold text-white hover:text-neutral-300 truncate transition">
+                          ${escapeHtml(h.name)}
+                        </button>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <span class="text-[11px] text-neutral-500 mr-1">${monthCount}/${daysInMonth}</span>
+                          <button type="button" onclick="openHabitHistoryModal('${h.id}')" title="Historial anual"
+                            class="px-2.5 py-1 rounded-xl bg-[#222222] hover:bg-neutral-700 text-[11px] text-neutral-300 hover:text-white transition">
+                            Historial
+                          </button>
+                          <button type="button" onclick="deleteHabit('${h.id}')" title="Eliminar hábito"
+                            class="w-7 h-7 rounded-xl hover:bg-red-500/15 text-xs text-neutral-500 hover:text-red-400 flex items-center justify-center transition">
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                      <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-neutral-600">
+                        <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
+                      </div>
+                      <div class="grid grid-cols-7 gap-1.5">
+                        ${cellsHtml}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : '<div class="text-xs text-neutral-500 py-6 text-center">Aún no tienes hábitos registrados. Añade uno arriba.</div>'}
           </div>
         `;
       } else if (currentView === 'graph') {
@@ -2586,6 +2635,18 @@
       renderAll();
     }
 
+    function deleteHabit(hid) {
+      state.habits = state.habits.filter(h => h.id !== hid);
+      saveState();
+      renderAll();
+      showToast('Hábito eliminado');
+    }
+
+    function shiftHabitsMonth(delta) {
+      habitsMonthDate.setMonth(habitsMonthDate.getMonth() + delta);
+      renderMainBody();
+    }
+
     function toggleHabitDay(hid, iso) {
       const h = state.habits.find(x => x.id === hid);
       if (!h) return;
@@ -2593,6 +2654,61 @@
       h.logs[iso] = !h.logs[iso];
       saveState();
       renderAll();
+    }
+
+    function openHabitHistoryModal(hid) {
+      habitHistoryId = hid;
+      habitHistoryYear = (habitsMonthDate || new Date()).getFullYear();
+      renderHabitHistoryModal();
+      const m = document.getElementById('habitHistoryModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function shiftHabitHistoryYear(delta) {
+      habitHistoryYear += delta;
+      renderHabitHistoryModal();
+    }
+
+    function renderHabitHistoryModal() {
+      const h = state.habits.find(x => x.id === habitHistoryId);
+      if (!h) return;
+      const logs = h.logs || {};
+      document.getElementById('habitHistoryTitle').textContent = h.name;
+      document.getElementById('habitHistoryYearLabel').textContent = String(habitHistoryYear);
+
+      const yearPrefix = `${habitHistoryYear}-`;
+      const totalYear = Object.keys(logs).filter(k => k.startsWith(yearPrefix) && logs[k]).length;
+      document.getElementById('habitHistoryStats').textContent = `Total completado en ${habitHistoryYear}: ${totalYear} días`;
+
+      const grid = document.getElementById('habitHistoryGrid');
+      grid.innerHTML = MONTHS_ES.map((mName, mIdx) => {
+        const ym = `${habitHistoryYear}-${String(mIdx + 1).padStart(2, '0')}`;
+        const daysInM = new Date(habitHistoryYear, mIdx + 1, 0).getDate();
+        const firstD = new Date(habitHistoryYear, mIdx, 1).getDay();
+        const offset = firstD === 0 ? 6 : firstD - 1;
+        const mDone = Object.keys(logs).filter(k => k.startsWith(ym) && logs[k]).length;
+        let daysHtml = '<div></div>'.repeat(offset);
+        for (let d = 1; d <= daysInM; d++) {
+          const iso = `${ym}-${String(d).padStart(2, '0')}`;
+          const done = !!logs[iso];
+          daysHtml += `
+            <button type="button" onclick="toggleHabitDay('${h.id}', '${iso}'); renderHabitHistoryModal();"
+              class="aspect-square rounded-md text-[10px] font-medium flex items-center justify-center transition ${done ? 'bg-neutral-100 text-neutral-950 font-bold' : 'bg-[#222222] text-neutral-500 hover:text-white'}">
+              ${d}
+            </button>
+          `;
+        }
+        return `
+          <div class="bg-[#1b1b1b] rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-neutral-200">${mName}</span>
+              <span class="text-[11px] text-neutral-500">${mDone}/${daysInM}</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1">${daysHtml}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     function restoreDeletedEntry(id) {
