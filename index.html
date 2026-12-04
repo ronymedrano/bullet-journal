@@ -216,6 +216,33 @@
     </div>
   </div>
 
+  <!-- Modal Asignar Colección y Fecha a Tarea/Nota/Hoja -->
+  <div id="entryAssignModal" onclick="if(event.target===this) closeEntryAssignModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div class="w-full max-w-sm bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Organizar entrada</h3>
+        <button onclick="closeEntryAssignModal()" class="text-neutral-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-neutral-400 block mb-1">Colección vinculada</label>
+          <select id="assignEntryColSelect" class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 focus:outline-none"></select>
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Fecha asignada</label>
+          <div class="flex items-center gap-2">
+            <input id="assignEntryDateInput" type="date" class="flex-1 bg-[#222222] rounded-2xl px-3.5 py-2 text-sm text-neutral-200 focus:outline-none">
+            <button type="button" onclick="document.getElementById('assignEntryDateInput').value=''" class="px-3 py-2 rounded-2xl bg-[#222222] text-neutral-400 hover:text-white">Quitar</button>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button onclick="closeEntryAssignModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
+        <button onclick="saveEntryAssignModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Colección -->
   <div id="collectionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
     <div class="w-full max-w-sm bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl">
@@ -359,6 +386,7 @@
 
   <script>
     const STORAGE_KEY = 'bujo_anytype_v6';
+    const NAV_STATE_KEY = 'bujo_nav_state_v1';
     const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const DAYS_SHORT_ES = ['dom','lun','mar','mié','jue','vie','sáb'];
 
@@ -412,8 +440,8 @@
     function createDefaultState() {
       return {
         collections: [
-          { id: 'col_diario', name: 'Diario', parentId: null, collapsed: false },
-          { id: 'col_urgentes', name: 'Urgentes', parentId: null, collapsed: false }
+          { id: 'col_diario', name: 'Diario', parentId: null, collapsed: true },
+          { id: 'col_urgentes', name: 'Urgentes', parentId: null, collapsed: true }
         ],
         entries: [],
         reflections: {},
@@ -431,11 +459,16 @@
         const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('bujo_anytype_v5') || localStorage.getItem('bujo_anytype_v4');
         if (raw) {
           const parsed = JSON.parse(raw);
+          const cols = Array.isArray(parsed.collections) ? parsed.collections.map(c => ({
+            ...c,
+            collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed)
+          })) : [];
           return {
-            collections: Array.isArray(parsed.collections) ? parsed.collections : [],
+            collections: cols,
             entries: Array.isArray(parsed.entries) ? parsed.entries : [],
             reflections: parsed.reflections || {},
-            habits: Array.isArray(parsed.habits) ? parsed.habits : []
+            habits: Array.isArray(parsed.habits) ? parsed.habits : [],
+            _updatedAt: Number(parsed._updatedAt || 0)
           };
         }
       } catch (e) {}
@@ -470,11 +503,12 @@
             clientId: (!isPlaceholder && parsed.clientId) ? parsed.clientId : DEFAULT_DRIVE_CLIENT_ID,
             folderId: parsed.folderId || '',
             folderName: parsed.folderName || '',
-            fileId: parsed.fileId || ''
+            fileId: parsed.fileId || '',
+            wasConnected: Boolean(parsed.wasConnected || parsed.folderId || parsed.fileId)
           };
         }
       } catch (e) {}
-      return { clientId: DEFAULT_DRIVE_CLIENT_ID, folderId: '', folderName: '', fileId: '' };
+      return { clientId: DEFAULT_DRIVE_CLIENT_ID, folderId: '', folderName: '', fileId: '', wasConnected: false };
     }
 
     let driveConfig = loadDriveConfig();
@@ -563,7 +597,8 @@
         callback: async (tokenResponse) => {
           if (tokenResponse && tokenResponse.access_token) {
             driveAccessToken = tokenResponse.access_token;
-            updateDriveUiStatus();
+            driveConfig.wasConnected = true;
+            saveDriveConfig();
             if (!silent) showToast('Sesión iniciada con Google');
             await detectExistingDriveDb();
             if (!driveConfig.folderId && !silent) {
@@ -586,6 +621,7 @@
       driveConfig.folderId = '';
       driveConfig.folderName = '';
       driveConfig.fileId = '';
+      driveConfig.wasConnected = false;
       saveDriveConfig();
       showToast('Cuenta de Google desconectada');
     }
@@ -714,7 +750,7 @@
         if (!remoteFile) {
           const parentFilter = driveConfig.folderId ? ` and '${driveConfig.folderId}' in parents` : '';
           const q = encodeURIComponent(`name='${DRIVE_DB_FILENAME}' and trashed=false${parentFilter}`);
-          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&pageSize=1`, {
+          const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1`, {
             headers: { Authorization: `Bearer ${driveAccessToken}` }
           });
           const searchData = await searchRes.json();
@@ -734,13 +770,15 @@
             const remoteState = await dlRes.json();
             const remoteUpdated = Number(remoteState._updatedAt || 0);
             const localUpdated = Number(state._updatedAt || 0);
-            if (remoteUpdated > localUpdated && (remoteState.entries || remoteState.collections)) {
+            const localHasEntries = Array.isArray(state.entries) && state.entries.length > 0;
+            const remoteHasEntries = Array.isArray(remoteState.entries) && remoteState.entries.length > 0;
+            if ((remoteUpdated > localUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
               state = {
-                collections: Array.isArray(remoteState.collections) ? remoteState.collections : state.collections,
+                collections: Array.isArray(remoteState.collections) ? remoteState.collections.map(c => ({ ...c, collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed) })) : state.collections,
                 entries: Array.isArray(remoteState.entries) ? remoteState.entries : state.entries,
                 reflections: remoteState.reflections || state.reflections,
                 habits: Array.isArray(remoteState.habits) ? remoteState.habits : state.habits,
-                _updatedAt: remoteUpdated
+                _updatedAt: Math.max(remoteUpdated, Date.now())
               };
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               renderAll();
@@ -829,14 +867,46 @@
     }
 
     /* ==========================================================================
-       ESTADO DE NAVEGACIÓN Y RENDERIZADO PRINCIPAL
+       ESTADO DE NAVEGACIÓN Y PERSISTENCIA DE RUTA
        ========================================================================== */
-    let currentView = 'scale';
-    let currentScale = 'day';
-    let currentDate = toIsoDate(new Date());
-    let activeCollectionId = null;
-    let activeTag = null;
-    let activePageId = null;
+    function loadSavedNavState() {
+      try {
+        const raw = localStorage.getItem(NAV_STATE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {};
+    }
+
+    const initialNav = loadSavedNavState();
+    let currentView = initialNav.currentView || 'scale';
+    let currentScale = initialNav.currentScale || 'day';
+    let currentDate = initialNav.currentDate || toIsoDate(new Date());
+    let activeCollectionId = initialNav.activeCollectionId || null;
+    let activeTag = initialNav.activeTag || null;
+    let activePageId = initialNav.activePageId || null;
+    let previousNavContext = initialNav.previousNavContext || null;
+
+    if (currentView === 'page' && (!activePageId || !state.entries.find(e => e.id === activePageId && !e.deleted))) {
+      currentView = activeCollectionId ? 'collection' : 'scale';
+    }
+    if (currentView === 'collection' && (!activeCollectionId || !state.collections.find(c => c.id === activeCollectionId))) {
+      currentView = 'scale';
+    }
+
+    function persistNavState() {
+      try {
+        localStorage.setItem(NAV_STATE_KEY, JSON.stringify({
+          currentView,
+          currentScale,
+          currentDate,
+          activeCollectionId,
+          activeTag,
+          activePageId,
+          previousNavContext
+        }));
+      } catch (e) {}
+    }
+
     let yearViewMode = 'chrono';
     let searchQuery = '';
     let filterType = 'all';
@@ -850,7 +920,9 @@
     let composerCollectionId = null;
     let composerPendingImage = null;
     let composerOptionsOpen = false;
+    let composerPagePromptMode = false;
     let editingCollectionId = null;
+    let assigningEntryId = null;
     let calModalMonthDate = new Date();
     let habitHistoryId = null;
     let habitHistoryYear = new Date().getFullYear();
@@ -862,8 +934,19 @@
     let dragEntryPosition = null;
     let draggedColId = null;
     let dragColPosition = null;
+    let pageEditorSlashItems = [];
+    let pageEditorSlashIndex = 0;
 
     function navigate(view, param = null) {
+      if (view === 'page' && currentView !== 'page') {
+        previousNavContext = {
+          view: currentView,
+          scale: currentScale,
+          date: currentDate,
+          collectionId: activeCollectionId,
+          tag: activeTag
+        };
+      }
       currentView = view;
       if (view === 'collection') {
         activeCollectionId = param;
@@ -873,13 +956,39 @@
       } else if (view === 'page') {
         activePageId = param;
       }
+      persistNavState();
       if (window.innerWidth < 1024) toggleSidebar(false);
       renderAll();
+    }
+
+    function goBackFromPage() {
+      if (previousNavContext && previousNavContext.view && previousNavContext.view !== 'page') {
+        const ctx = previousNavContext;
+        currentView = ctx.view;
+        currentScale = ctx.scale || currentScale;
+        currentDate = ctx.date || currentDate;
+        activeCollectionId = ctx.collectionId || activeCollectionId;
+        activeTag = ctx.tag || activeTag;
+        persistNavState();
+        renderAll();
+        return;
+      }
+      const pg = state.entries.find(e => e.id === activePageId);
+      const colIds = pg ? getEntryCollectionIds(pg) : [];
+      if (colIds.length > 0 && state.collections.find(c => c.id === colIds[0])) {
+        navigate('collection', colIds[0]);
+      } else if (pg && pg.date) {
+        currentDate = pg.date;
+        setTimeScale('day');
+      } else {
+        setTimeScale('day');
+      }
     }
 
     function setTimeScale(scale) {
       currentScale = scale;
       currentView = 'scale';
+      persistNavState();
       if (window.innerWidth < 1024) toggleSidebar(false);
       renderAll();
     }
@@ -898,6 +1007,7 @@
         d.setFullYear(d.getFullYear() + delta);
         currentDate = toIsoDate(d);
       }
+      persistNavState();
       renderAll();
     }
 
@@ -940,6 +1050,14 @@
         sb.classList.add('-translate-x-full');
         bd.classList.add('hidden');
       }
+    }
+
+    function toggleCollectionCollapse(colId) {
+      const col = state.collections.find(c => c.id === colId);
+      if (!col) return;
+      col.collapsed = !col.collapsed;
+      saveState();
+      renderSidebar();
     }
 
     function toggleSearchBar(focusInput = false) {
@@ -1103,9 +1221,12 @@
       function renderColBranch(parentId, depth = 0) {
         const children = state.collections.filter(c => (c.parentId || null) === parentId);
         return children.map(col => {
+          const directSubCols = state.collections.filter(c => (c.parentId || null) === col.id);
+          const hasSubCols = directSubCols.length > 0;
           const count = active.filter(e => entryBelongsToCollection(e, col.id) && !e.parentId).length;
           const isSel = currentView === 'collection' && activeCollectionId === col.id;
-          const subHtml = col.collapsed ? '' : renderColBranch(col.id, depth + 1);
+          const isCollapsed = col.collapsed !== false;
+          const subHtml = isCollapsed ? '' : renderColBranch(col.id, depth + 1);
           return `
             <div style="padding-left:${depth * 12}px">
               <div draggable="true"
@@ -1114,13 +1235,17 @@
                 ondragleave="handleColDragLeave(event)"
                 ondrop="handleColDrop(event, '${col.id}')"
                 ondragend="handleColDragEnd()"
-                class="group flex items-center justify-between px-3 py-2 rounded-xl text-sm transition cursor-pointer ${isSel ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
+                class="group flex items-center justify-between px-2.5 py-2 rounded-xl text-sm transition cursor-pointer ${isSel ? 'bg-neutral-800 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800/60'}"
                 onclick="navigate('collection', '${col.id}')">
-                <span class="flex items-center gap-1.5 min-w-0">
+                <span class="flex items-center gap-1 min-w-0">
                   <span class="opacity-0 group-hover:opacity-100 text-[10px] text-neutral-600 cursor-grab shrink-0">⋮⋮</span>
+                  ${hasSubCols
+                    ? `<button type="button" onclick="event.stopPropagation(); toggleCollectionCollapse('${col.id}')" title="${isCollapsed ? 'Desplegar' : 'Minimizar'}" class="w-4 h-4 rounded flex items-center justify-center text-[10px] text-neutral-400 hover:text-white hover:bg-neutral-700/60 shrink-0">${isCollapsed ? '▸' : '▾'}</button>`
+                    : '<span class="w-1.5 shrink-0"></span>'
+                  }
                   <span class="truncate">${escapeHtml(col.name)}</span>
                 </span>
-                <div class="flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5 shrink-0">
                   <button onclick="event.stopPropagation(); openCollectionModal('${col.id}')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1">✎</button>
                   <span class="text-xs text-neutral-500">${count}</span>
                 </div>
@@ -1201,7 +1326,9 @@
         title.textContent = activeTag || '#tag';
       } else if (currentView === 'page') {
         const pg = state.entries.find(e => e.id === activePageId);
-        sub.textContent = 'HOJA';
+        const colIds = pg ? getEntryCollectionIds(pg) : [];
+        const col = colIds.length ? state.collections.find(c => c.id === colIds[0]) : null;
+        sub.textContent = col ? `HOJA · @${col.name.toUpperCase()}` : 'HOJA';
         title.textContent = pg ? (pg.text || 'Sin título') : 'Hoja';
       } else if (currentView === 'trash') {
         sub.textContent = 'ELEMENTOS ELIMINADOS';
@@ -1209,33 +1336,43 @@
       }
     }
 
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      const maxH = Math.max(140, Math.floor(window.innerHeight * 0.42));
+      el.style.height = Math.min(el.scrollHeight, maxH) + 'px';
+    }
+
     function renderQuickComposer(defaultDate = null, defaultColId = null) {
       const showExtra = composerOptionsOpen || Boolean(composerPendingImage);
+      const isPageMode = composerPagePromptMode;
       return `
         <div class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
           <!-- Menú flotante de comandos / y @ -->
           <div id="composerSlashMenu" class="hidden absolute bottom-full left-3 mb-2 w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl z-30 space-y-0.5"></div>
 
-          <div class="flex items-center gap-2.5">
-            <button type="button" onclick="cycleComposerBulletType()" title="Cambiar tipo (• Tarea, — Nota, ○ Evento)"
-              class="w-7 h-7 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 text-sm font-bold flex items-center justify-center shrink-0">
-              ${composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•'}
+          <div class="flex items-start gap-2.5">
+            <button type="button" onclick="cycleComposerBulletType()" title="${isPageMode ? 'Cancelar nueva hoja' : 'Cambiar tipo (• Tarea, — Nota, ○ Evento)'}"
+              class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200'} text-sm font-bold flex items-center justify-center shrink-0">
+              ${isPageMode ? '📄' : (composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•')}
             </button>
-            <input id="quickComposerInput" type="text"
-              oninput="handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
+            <textarea id="quickComposerInput" rows="1"
+              oninput="autoResizeTextarea(this); handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
               onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               onpaste="handleComposerPaste(event, '${defaultDate || ''}', '${defaultColId || ''}')"
-              placeholder="Escribe aquí, usa /comando, @colección o pega imagen..."
-              class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none">
-            <button type="button" onclick="triggerImageUpload('composer', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
-            </button>
-            <button type="button" onclick="toggleComposerUrgent()" title="Urgente"
-              class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 transition ${composerUrgent ? 'bg-amber-400 text-neutral-950' : 'hover:bg-neutral-800 text-neutral-400'}">!</button>
-            <button type="button" onclick="composerOptionsOpen = !composerOptionsOpen; renderMainBody();" title="Opciones de hoja y colección"
-              class="w-8 h-8 rounded-xl flex items-center justify-center transition ${showExtra ? 'bg-neutral-800 text-white' : 'hover:bg-neutral-800 text-neutral-400'}">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
-            </button>
+              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : 'Escribe aquí, usa /comando, @colección o pega imagen...'}"
+              class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none resize-none leading-relaxed py-1 overflow-y-auto"></textarea>
+            <div class="flex items-center gap-1 shrink-0 pt-0.5">
+              <button type="button" onclick="triggerImageUpload('composer', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>
+              </button>
+              <button type="button" onclick="toggleComposerUrgent()" title="Urgente"
+                class="w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition ${composerUrgent ? 'bg-amber-400 text-neutral-950' : 'hover:bg-neutral-800 text-neutral-400'}">!</button>
+              <button type="button" onclick="composerOptionsOpen = !composerOptionsOpen; renderMainBody();" title="Opciones de hoja y colección"
+                class="w-8 h-8 rounded-xl flex items-center justify-center transition ${showExtra ? 'bg-neutral-800 text-white' : 'hover:bg-neutral-800 text-neutral-400'}">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
+              </button>
+            </div>
           </div>
           ${composerPendingImage ? `
             <div class="relative inline-block">
@@ -1246,13 +1383,13 @@
           ${showExtra ? `
             <div class="flex items-center justify-between gap-2 text-[11px] text-neutral-500 pt-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" onclick="createNewPageEntry('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
+                <button type="button" onclick="startComposerPageNaming('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
                 <select onchange="composerCollectionId = this.value || null" class="bg-[#222222] rounded-lg px-2 py-1 text-neutral-300 focus:outline-none">
                   <option value="">Sin colección</option>
                   ${state.collections.map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
                 </select>
               </div>
-              <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Añadir</button>
+              <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">${isPageMode ? 'Crear hoja' : 'Añadir'}</button>
             </div>
           ` : ''}
         </div>
@@ -1263,10 +1400,23 @@
       { key: 'casilla', aliases: ['casilla', 'tarea', 'todo'], icon: '•', label: 'Casilla / Tarea', action: 'task' },
       { key: 'nota', aliases: ['nota', 'note'], icon: '—', label: 'Nota rápida', action: 'note' },
       { key: 'evento', aliases: ['evento', 'event'], icon: '○', label: 'Evento', action: 'event' },
-      { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: '📄', label: 'Nueva hoja / página', action: 'page' },
+      { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: '📄', label: 'Nueva hoja (escribir título)', action: 'page' },
       { key: 'urgente', aliases: ['urgente', 'prioridad'], icon: '!', label: 'Marcar urgente', action: 'urgent' },
       { key: 'imagen', aliases: ['imagen', 'foto'], icon: '🖼', label: 'Adjuntar imagen', action: 'image' }
     ];
+
+    function startComposerPageNaming(defaultDate = '', defaultColId = '', initialTitle = '') {
+      composerPagePromptMode = true;
+      renderMainBody();
+      setTimeout(() => {
+        const inp = document.getElementById('quickComposerInput');
+        if (inp) {
+          inp.value = initialTitle || '';
+          autoResizeTextarea(inp);
+          inp.focus();
+        }
+      }, 10);
+    }
 
     function handleComposerInput(val, defaultDate, defaultColId) {
       const menu = document.getElementById('composerSlashMenu');
@@ -1337,7 +1487,13 @@
         }
       }
 
-      if (event.key === 'Enter') {
+      if (event.key === 'Escape' && composerPagePromptMode) {
+        composerPagePromptMode = false;
+        renderMainBody();
+        return;
+      }
+
+      if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         submitQuickComposer(defaultDate, defaultColId);
       }
@@ -1353,7 +1509,7 @@
       if (item.kind === 'slash') {
         const cleaned = input.value.replace(/(?:^|\s)\/[a-zA-ZáéíóúÁÉÍÓÚñÑ]*$/, '').trim();
         if (item.action === 'page') {
-          createNewPageEntry(item.defaultDate, item.defaultColId, cleaned);
+          startComposerPageNaming(item.defaultDate, item.defaultColId, cleaned);
           return;
         }
         if (item.action === 'urgent') {
@@ -1366,18 +1522,24 @@
         renderMainBody();
         setTimeout(() => {
           const nextInp = document.getElementById('quickComposerInput');
-          if (nextInp) { nextInp.value = cleaned; nextInp.focus(); }
+          if (nextInp) { nextInp.value = cleaned; autoResizeTextarea(nextInp); nextInp.focus(); }
         }, 10);
       } else if (item.kind === 'col') {
         composerCollectionId = item.id;
         const cleaned = input.value.replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
         input.value = cleaned ? `${cleaned} ` : '';
+        autoResizeTextarea(input);
         showToast(`Vinculado a @${item.label}`);
         input.focus();
       }
     }
 
     function cycleComposerBulletType() {
+      if (composerPagePromptMode) {
+        composerPagePromptMode = false;
+        renderMainBody();
+        return;
+      }
       const order = ['task', 'note', 'event'];
       composerBulletType = order[(order.indexOf(composerBulletType) + 1) % order.length];
       renderMainBody();
@@ -1391,16 +1553,27 @@
     function submitQuickComposer(defaultDate, defaultColId) {
       const input = document.getElementById('quickComposerInput');
       let text = (input ? input.value : '').trim();
+
+      if (composerPagePromptMode) {
+        composerPagePromptMode = false;
+        createNewPageEntry(defaultDate, defaultColId, text, true);
+        return;
+      }
+
       if (!text && !composerPendingImage) return;
 
-      const inlineSlash = text.match(/^\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)(?:\s+(.*))?$/);
+      const inlineSlash = text.match(/^\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]+)(?:\s+(.*))?$/s);
       if (inlineSlash) {
         const cmdWord = inlineSlash[1].toLowerCase();
         const rest = (inlineSlash[2] || '').trim();
         const matched = SLASH_COMMANDS.find(c => c.aliases.includes(cmdWord));
         if (matched) {
           if (matched.action === 'page') {
-            createNewPageEntry(defaultDate, defaultColId, rest);
+            if (rest) {
+              createNewPageEntry(defaultDate, defaultColId, rest, true);
+            } else {
+              startComposerPageNaming(defaultDate, defaultColId, '');
+            }
             return;
           }
           if (matched.action === 'urgent') composerUrgent = true;
@@ -1471,10 +1644,12 @@
       showToast('Imagen añadida');
     }
 
-    function createNewPageEntry(defaultDate, defaultColId, customTitle = '') {
+    function createNewPageEntry(defaultDate, defaultColId, customTitle = '', focusFirstLine = false) {
       const resolvedCol = composerCollectionId || defaultColId || null;
+      const pgId = uid('page');
+      const firstLineId = uid('blk');
       const pg = {
-        id: uid('page'),
+        id: pgId,
         type: 'page',
         status: 'open',
         text: customTitle || `Hoja ${getActiveEntries().filter(e => e.type === 'page').length + 1}`,
@@ -1487,8 +1662,28 @@
         createdAt: Date.now()
       };
       state.entries.push(pg);
+      if (focusFirstLine) {
+        state.entries.push({
+          id: firstLineId,
+          type: 'note',
+          status: 'open',
+          text: '',
+          date: null,
+          collectionId: null,
+          collectionIds: [],
+          urgent: false,
+          parentId: pgId,
+          createdAt: Date.now()
+        });
+      }
       saveState();
       navigate('page', pg.id);
+      if (focusFirstLine) {
+        setTimeout(() => {
+          const firstEl = document.querySelector(`[data-block-id="${firstLineId}"]`);
+          if (firstEl) firstEl.focus();
+        }, 30);
+      }
     }
 
     function renderEntryRow(e, depth = 0) {
@@ -1520,7 +1715,7 @@
               ${e.type === 'page'
                 ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
                 : (cleanText || !e.image
-                    ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                    ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
                     : '')
               }
               ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 rounded-xl cursor-zoom-in">` : ''}
@@ -1533,6 +1728,7 @@
               ` : ''}
             </div>
             <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
+              <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
               <button onclick="migrateEntryToTomorrow('${e.id}')" title="Migrar a mañana (›)" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">›</button>
@@ -1542,6 +1738,354 @@
           ${children.map(ch => renderEntryRow(ch, depth + 1)).join('')}
         </div>
       `;
+    }
+
+    function openEntryAssignModal(entryId) {
+      const e = state.entries.find(x => x.id === entryId);
+      if (!e) return;
+      assigningEntryId = entryId;
+      const sel = document.getElementById('assignEntryColSelect');
+      const curCol = getEntryCollectionIds(e)[0] || '';
+      sel.innerHTML = '<option value="">Sin colección</option>' +
+        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+      document.getElementById('assignEntryDateInput').value = e.date || '';
+      const modal = document.getElementById('entryAssignModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEntryAssignModal() {
+      assigningEntryId = null;
+      const modal = document.getElementById('entryAssignModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveEntryAssignModal() {
+      if (!assigningEntryId) return;
+      const e = state.entries.find(x => x.id === assigningEntryId);
+      if (e) {
+        const colId = document.getElementById('assignEntryColSelect').value || null;
+        const dateVal = document.getElementById('assignEntryDateInput').value || null;
+        e.collectionId = colId;
+        e.collectionIds = colId ? [colId] : [];
+        e.date = dateVal;
+        saveState();
+        renderAll();
+        showToast('Entrada actualizada');
+      }
+      closeEntryAssignModal();
+    }
+
+    /* ==========================================================================
+       EDITOR COMPLETO DENTRO DE UNA HOJA (VOLVER, /, @ Y PROPIEDADES)
+       ========================================================================== */
+    function ensurePageBlocksMigrated(pg) {
+      let blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
+      if (!blocks.length && pg.content) {
+        const lines = String(pg.content).split('\n');
+        lines.forEach(line => {
+          state.entries.push({
+            id: uid('blk'),
+            type: 'note',
+            status: 'open',
+            text: line,
+            date: null,
+            collectionId: null,
+            collectionIds: [],
+            urgent: false,
+            parentId: pg.id,
+            createdAt: Date.now()
+          });
+        });
+        pg.content = '';
+        saveState();
+        blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
+      }
+      return blocks;
+    }
+
+    function renderPageEditorView(pg) {
+      const blocks = ensurePageBlocksMigrated(pg);
+      const colIds = getEntryCollectionIds(pg);
+      const curColId = colIds[0] || '';
+      return `
+        <div class="max-w-3xl space-y-5">
+          <!-- Barra superior de la hoja: Volver + Propiedades -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <button type="button" onclick="goBackFromPage()"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition">
+              <span>←</span>
+              <span>Volver</span>
+            </button>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select onchange="updatePageCollection('${pg.id}', this.value)" title="Colección de la hoja"
+                class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
+                <option value="">Sin colección</option>
+                ${state.collections.map(c => `<option value="${c.id}" ${curColId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
+              </select>
+              <input type="date" value="${pg.date || ''}" onchange="updatePageDate('${pg.id}', this.value)" title="Fecha de la hoja"
+                class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1 text-neutral-300 focus:outline-none">
+              <button type="button" onclick="toggleEntryUrgent('${pg.id}')" title="Marcar urgente"
+                class="px-2.5 py-1.5 rounded-xl font-semibold transition ${pg.urgent ? 'bg-amber-400 text-neutral-950' : 'bg-[#1a1a1a] text-neutral-400 hover:text-white'}">!</button>
+            </div>
+          </div>
+
+          <!-- Título editable de la hoja -->
+          <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
+            placeholder="Título de la hoja..."
+            class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
+
+          <!-- Cuerpo estructurado de líneas con / y @ -->
+          <div class="relative bg-[#161616] rounded-3xl p-4 sm:p-5 space-y-1.5 min-h-[260px]">
+            <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
+            ${blocks.length ? blocks.map(blk => renderPageBlockRow(pg.id, blk)).join('') : ''}
+            <button type="button" onclick="addPageBlock('${pg.id}', 'note', '', null, true)"
+              class="w-full text-left px-2 py-2 text-xs text-neutral-600 hover:text-neutral-400 transition">
+              + Nueva línea (usa / para tipo o @ para vincular)...
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPageBlockRow(pageId, blk) {
+      const isHeading = blk.blockStyle === 'heading';
+      const isDone = blk.status === 'done';
+      return `
+        <div class="group flex items-start gap-2 rounded-xl px-2 py-1.5 hover:bg-[#1d1d1d] transition">
+          <button type="button" onclick="cyclePageBlockType('${blk.id}')" title="Cambiar tipo de bloque"
+            class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 text-neutral-400 hover:text-white hover:bg-neutral-800">
+            ${isHeading ? 'H' : getBulletSymbol(blk)}
+          </button>
+          <div contenteditable="true"
+            data-block-id="${blk.id}"
+            data-placeholder="${isHeading ? 'Subtítulo...' : 'Escribe aquí, usa / o @...'}"
+            oninput="handlePageBlockInput(event, '${pageId}', '${blk.id}')"
+            onkeydown="handlePageBlockKeydown(event, '${pageId}', '${blk.id}')"
+            onblur="updateEntryText('${blk.id}', this.innerText)"
+            class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words ${isHeading ? 'text-base font-bold text-white pt-1' : 'text-sm text-neutral-200'} ${isDone ? 'line-through text-neutral-500' : ''}">${escapeHtml(blk.text || '')}</div>
+          <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition">
+            ${blk.type === 'task' ? `<button type="button" onclick="cycleEntryStatus('${blk.id}')" title="Completar" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✓</button>` : ''}
+            <button type="button" onclick="deleteEntry('${blk.id}')" title="Eliminar línea" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function addPageBlock(pageId, type = 'note', text = '', afterBlockId = null, focusNew = true, blockStyle = null) {
+      const newId = uid('blk');
+      const newEntry = {
+        id: newId,
+        type,
+        blockStyle: blockStyle || null,
+        status: 'open',
+        text,
+        date: null,
+        collectionId: null,
+        collectionIds: [],
+        urgent: false,
+        parentId: pageId,
+        createdAt: Date.now()
+      };
+      if (afterBlockId) {
+        const idx = state.entries.findIndex(x => x.id === afterBlockId);
+        if (idx !== -1) state.entries.splice(idx + 1, 0, newEntry);
+        else state.entries.push(newEntry);
+      } else {
+        state.entries.push(newEntry);
+      }
+      saveState();
+      renderMainBody();
+      if (focusNew) {
+        setTimeout(() => {
+          const el = document.querySelector(`[data-block-id="${newId}"]`);
+          if (el) el.focus();
+        }, 15);
+      }
+    }
+
+    function cyclePageBlockType(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      if (blk.blockStyle === 'heading') {
+        blk.blockStyle = null;
+        blk.type = 'task';
+      } else if (blk.type === 'task') {
+        blk.type = 'note';
+      } else if (blk.type === 'note') {
+        blk.type = 'event';
+      } else {
+        blk.type = 'note';
+        blk.blockStyle = 'heading';
+      }
+      saveState();
+      renderMainBody();
+    }
+
+    function handlePageBlockInput(event, pageId, blockId) {
+      const el = event.currentTarget;
+      const text = el.innerText || '';
+      const blk = state.entries.find(x => x.id === blockId);
+      if (blk) {
+        blk.text = text;
+        saveState();
+      }
+
+      const menu = document.getElementById('pageBlockSlashMenu');
+      if (!menu) return;
+      const slashMatch = text.match(/(?:^|\s)\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]*)$/);
+      const atMatch = text.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
+
+      if (slashMatch) {
+        const q = slashMatch[1].toLowerCase();
+        const opts = [
+          { kind: 'btype', type: 'task', style: null, icon: '•', label: 'Tarea / Casilla', aliases: ['tarea', 'casilla', 'todo'] },
+          { kind: 'btype', type: 'note', style: null, icon: '—', label: 'Texto / Nota', aliases: ['nota', 'texto'] },
+          { kind: 'btype', type: 'event', style: null, icon: '○', label: 'Evento', aliases: ['evento'] },
+          { kind: 'btype', type: 'note', style: 'heading', icon: 'H', label: 'Subtítulo', aliases: ['titulo', 'subtitulo', 'h1', 'h2'] }
+        ].filter(c => !q || c.aliases.some(a => a.startsWith(q)));
+        if (opts.length) {
+          pageEditorSlashItems = opts.map(o => ({ ...o, pageId, blockId }));
+          pageEditorSlashIndex = 0;
+          positionAndRenderPageSlashMenu(el);
+          return;
+        }
+      } else if (atMatch) {
+        const q = atMatch[1].toLowerCase();
+        const colMatches = state.collections.filter(c => !q || c.name.toLowerCase().includes(q))
+          .map(c => ({ kind: 'link_col', id: c.id, icon: '@', label: `Colección: ${c.name}`, name: c.name, pageId, blockId }));
+        const pageMatches = getActiveEntries().filter(p => p.type === 'page' && p.id !== pageId && (!q || (p.text || '').toLowerCase().includes(q)))
+          .map(p => ({ kind: 'link_page', id: p.id, icon: '📄', label: `Hoja: ${p.text || 'Sin título'}`, name: p.text || 'Hoja', pageId, blockId }));
+        const combined = [...colMatches, ...pageMatches];
+        if (combined.length) {
+          pageEditorSlashItems = combined;
+          pageEditorSlashIndex = 0;
+          positionAndRenderPageSlashMenu(el);
+          return;
+        }
+      }
+
+      pageEditorSlashItems = [];
+      menu.classList.add('hidden');
+    }
+
+    function positionAndRenderPageSlashMenu(anchorEl) {
+      const menu = document.getElementById('pageBlockSlashMenu');
+      if (!menu || !pageEditorSlashItems.length) return;
+      const rect = anchorEl.getBoundingClientRect();
+      menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 275))}px`;
+      menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - 210)}px`;
+      menu.classList.remove('hidden');
+      menu.innerHTML = pageEditorSlashItems.map((item, idx) => `
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(${idx})"
+          class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition ${idx === pageEditorSlashIndex ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800'}">
+          <span class="w-5 text-center font-bold text-neutral-400">${item.icon}</span>
+          <span class="truncate">${escapeHtml(item.label)}</span>
+        </button>
+      `).join('');
+    }
+
+    function executePageSlashMenuItem(index) {
+      const item = pageEditorSlashItems[index];
+      const menu = document.getElementById('pageBlockSlashMenu');
+      pageEditorSlashItems = [];
+      if (menu) menu.classList.add('hidden');
+      if (!item) return;
+
+      const blk = state.entries.find(x => x.id === item.blockId);
+      if (!blk) return;
+
+      if (item.kind === 'btype') {
+        blk.type = item.type;
+        blk.blockStyle = item.style;
+        blk.text = (blk.text || '').replace(/(?:^|\s)\/[a-zA-ZáéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        saveState();
+        renderMainBody();
+        setTimeout(() => {
+          const el = document.querySelector(`[data-block-id="${blk.id}"]`);
+          if (el) el.focus();
+        }, 15);
+      } else if (item.kind === 'link_col' || item.kind === 'link_page') {
+        blk.text = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
+        blk.text = blk.text ? `${blk.text} @${item.name} ` : `@${item.name} `;
+        saveState();
+        renderMainBody();
+        setTimeout(() => {
+          const el = document.querySelector(`[data-block-id="${blk.id}"]`);
+          if (el) el.focus();
+        }, 15);
+      }
+    }
+
+    function handlePageBlockKeydown(event, pageId, blockId) {
+      if (pageEditorSlashItems.length > 0) {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          pageEditorSlashIndex = (pageEditorSlashIndex + 1) % pageEditorSlashItems.length;
+          const el = document.querySelector(`[data-block-id="${blockId}"]`);
+          if (el) positionAndRenderPageSlashMenu(el);
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          pageEditorSlashIndex = (pageEditorSlashIndex - 1 + pageEditorSlashItems.length) % pageEditorSlashItems.length;
+          const el = document.querySelector(`[data-block-id="${blockId}"]`);
+          if (el) positionAndRenderPageSlashMenu(el);
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          executePageSlashMenuItem(pageEditorSlashIndex);
+          return;
+        }
+        if (event.key === 'Escape') {
+          pageEditorSlashItems = [];
+          document.getElementById('pageBlockSlashMenu')?.classList.add('hidden');
+          return;
+        }
+      }
+
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        const curBlk = state.entries.find(x => x.id === blockId);
+        const nextType = curBlk && curBlk.type === 'task' ? 'task' : 'note';
+        addPageBlock(pageId, nextType, '', blockId, true);
+      } else if (event.key === 'Backspace') {
+        const el = event.currentTarget;
+        if (!(el.innerText || '').trim()) {
+          const pageBlocks = getActiveEntries().filter(ch => ch.parentId === pageId);
+          if (pageBlocks.length > 1) {
+            event.preventDefault();
+            const pos = pageBlocks.findIndex(b => b.id === blockId);
+            const prevBlk = pageBlocks[Math.max(0, pos - 1)];
+            deleteEntry(blockId);
+            if (prevBlk && prevBlk.id !== blockId) {
+              setTimeout(() => {
+                const prevEl = document.querySelector(`[data-block-id="${prevBlk.id}"]`);
+                if (prevEl) prevEl.focus();
+              }, 15);
+            }
+          }
+        }
+      }
+    }
+
+    function updatePageCollection(pageId, colId) {
+      const pg = state.entries.find(e => e.id === pageId);
+      if (!pg) return;
+      pg.collectionId = colId || null;
+      pg.collectionIds = colId ? [colId] : [];
+      saveState();
+      renderAll();
+    }
+
+    function updatePageDate(pageId, dateVal) {
+      const pg = state.entries.find(e => e.id === pageId);
+      if (!pg) return;
+      pg.date = dateVal || null;
+      saveState();
+      renderAll();
     }
 
     /* ==========================================================================
@@ -1960,19 +2504,7 @@
       } else if (currentView === 'page') {
         const pg = state.entries.find(e => e.id === activePageId);
         if (!pg) return;
-        const pageChildren = getActiveEntries().filter(ch => ch.parentId === pg.id);
-        const legacyBlocksText = (!pg.content && Array.isArray(pg.blocks) && pg.blocks.length)
-          ? pg.blocks.map(b => b.text || '').filter(Boolean).join('\n')
-          : (pg.content || '');
-        body.innerHTML = `
-          <div class="max-w-3xl space-y-4">
-            <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
-              class="w-full bg-transparent text-2xl font-bold text-white focus:outline-none">
-            <textarea rows="10" oninput="updatePageField('${pg.id}', 'content', this.value)" placeholder="Empieza a escribir en esta hoja..."
-              class="w-full bg-[#161616] rounded-3xl p-5 text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none leading-relaxed">${escapeHtml(legacyBlocksText)}</textarea>
-            ${pageChildren.length ? `<div class="space-y-1 pt-2">${pageChildren.map(ch => renderEntryRow(ch)).join('')}</div>` : ''}
-          </div>
-        `;
+        body.innerHTML = renderPageEditorView(pg);
       } else if (currentView === 'habits') {
         const today = toIsoDate(new Date());
         const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
@@ -2077,7 +2609,7 @@
     function focusQuickComposer() {
       const inp = document.getElementById('quickComposerInput');
       if (inp) inp.focus();
-      else { currentScale = 'day'; currentView = 'scale'; renderAll(); setTimeout(() => document.getElementById('quickComposerInput')?.focus(), 50); }
+      else { currentScale = 'day'; currentView = 'scale'; persistNavState(); renderAll(); setTimeout(() => document.getElementById('quickComposerInput')?.focus(), 50); }
     }
 
     function openCollectionModal(colId = null) {
@@ -2109,7 +2641,7 @@
         const col = state.collections.find(c => c.id === editingCollectionId);
         if (col) { col.name = name; col.parentId = parentId; }
       } else {
-        state.collections.push({ id: uid('col'), name, parentId, collapsed: false });
+        state.collections.push({ id: uid('col'), name, parentId, collapsed: true });
       }
       saveState();
       closeCollectionModal();
@@ -2145,6 +2677,7 @@
 
     function jumpToToday() {
       currentDate = toIsoDate(new Date());
+      persistNavState();
       closeCalendarJump();
       renderAll();
     }
@@ -2160,7 +2693,7 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const iso = `${y}-${String(m + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
         const active = iso === currentDate;
-        html += `<button onclick="currentDate='${iso}'; closeCalendarJump(); renderAll();" class="py-1.5 rounded-lg ${active ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-300 hover:bg-neutral-800'}">${d}</button>`;
+        html += `<button onclick="currentDate='${iso}'; persistNavState(); closeCalendarJump(); renderAll();" class="py-1.5 rounded-lg ${active ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-300 hover:bg-neutral-800'}">${d}</button>`;
       }
       document.getElementById('calModalGrid').innerHTML = html;
     }
@@ -2226,6 +2759,18 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderAll();
+      if (driveConfig.wasConnected) {
+        let attempts = 0;
+        const waitGis = setInterval(() => {
+          attempts++;
+          if (window.google && google.accounts && google.accounts.oauth2) {
+            clearInterval(waitGis);
+            connectGoogleDrive(true);
+          } else if (attempts > 25) {
+            clearInterval(waitGis);
+          }
+        }, 250);
+      }
     });
   </script>
 </body>
