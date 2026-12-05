@@ -3,6 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bullet Journal">
+  <link id="appFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='32' fill='%23161616'/%3E%3Ccircle cx='44' cy='64' r='12' fill='%23f5f5f5'/%3E%3Crect x='68' y='56' width='28' height='16' rx='8' fill='%23737373'/%3E%3C/svg%3E">
+  <link id="appAppleIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='32' fill='%23161616'/%3E%3Ccircle cx='44' cy='64' r='12' fill='%23f5f5f5'/%3E%3Crect x='68' y='56' width='28' height='16' rx='8' fill='%23737373'/%3E%3C/svg%3E">
   <title>Bullet Journal + Anytype App</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -123,19 +129,21 @@
 
     <!-- Pie de barra lateral -->
     <div class="p-3 bg-[#121212] space-y-1.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <button onclick="openCloudSyncModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-200 hover:text-white hover:bg-neutral-800/70 transition">
-        <span class="flex items-center gap-2 min-w-0">
-          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
-          <span id="cloudStatusLabel" class="truncate">Nube (Tiempo real)</span>
-        </span>
-        <span id="cloudStatusBadge" class="text-[10px] text-neutral-500 truncate max-w-[90px]">Configurar</span>
-      </button>
-      <button onclick="openDriveModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-800/70 transition">
-        <span class="flex items-center gap-2 min-w-0">
-          <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
-          <span id="driveStatusLabel" class="truncate">Respaldo Drive</span>
-        </span>
-        <span id="driveFolderBadge" class="text-[10px] text-neutral-500 truncate max-w-[90px]">Conectar</span>
+      <!-- Tarjeta única de Perfil / Cuenta -->
+      <button onclick="openCloudSyncModal()" class="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-2xl hover:bg-neutral-800/70 transition text-left">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="relative shrink-0">
+            <div id="accountAvatar" class="w-8 h-8 rounded-full bg-[#242424] text-neutral-300 text-xs font-semibold flex items-center justify-center overflow-hidden">
+              <svg class="w-4 h-4 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"></path></svg>
+            </div>
+            <span id="cloudStatusDot" title="Estado de sincronización" class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-neutral-600 ring-2 ring-[#121212]"></span>
+          </div>
+          <div class="min-w-0">
+            <div id="accountName" class="text-xs font-semibold text-neutral-100 truncate">Iniciar sesión</div>
+            <div id="accountSub" class="text-[10px] text-neutral-500 truncate">Sincronizar dispositivos</div>
+          </div>
+        </div>
+        <svg class="w-3.5 h-3.5 text-neutral-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"></path></svg>
       </button>
       <div class="flex items-center justify-between gap-2">
         <button onclick="openCollectionModal()" class="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-800/70 transition">
@@ -448,57 +456,70 @@
     </div>
   </div>
 
-  <!-- Modal Sincronización Automática en Tiempo Real (Firebase) -->
+  <!-- Modal único de Cuenta y Copias de Seguridad -->
   <div id="cloudSyncModal" onclick="if(event.target===this) closeCloudSyncModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
     <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <div>
-          <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Sincronización automática (PC ↔ Móvil)</div>
-          <h3 class="text-base font-bold text-white">Nube en tiempo real</h3>
-        </div>
+        <h3 class="text-base font-bold text-white">Cuenta</h3>
         <button onclick="closeCloudSyncModal()" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white">✕</button>
       </div>
 
-      <div class="bg-[#131313] rounded-2xl p-3.5 space-y-1.5 text-xs">
-        <div class="flex items-center justify-between">
-          <span class="text-neutral-400">Estado:</span>
-          <span id="cloudModalStatusText" class="font-medium text-neutral-200">Sin configurar</span>
+      <!-- Cabecera de perfil -->
+      <div class="bg-[#131313] rounded-2xl p-4 flex items-center gap-3.5">
+        <div id="accountModalAvatar" class="w-12 h-12 rounded-full bg-[#242424] text-neutral-200 text-base font-bold flex items-center justify-center overflow-hidden shrink-0">
+          <svg class="w-5 h-5 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"></path></svg>
         </div>
-        <div class="flex items-center justify-between">
-          <span class="text-neutral-400">Cuenta:</span>
-          <span id="cloudModalUserText" class="font-medium text-sky-400 truncate max-w-[210px]">—</span>
-        </div>
-        <div class="flex items-center justify-between">
-          <span class="text-neutral-400">Última actualización:</span>
-          <span id="cloudModalLastSyncText" class="text-neutral-500">—</span>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
-        <button id="cloudLoginBtn" type="button" onclick="window.CloudSync?.signInGoogle()" class="col-span-2 py-3 px-4 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Iniciar sesión con Google</button>
-        <button type="button" onclick="window.CloudSync?.forceFullPush(true)" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-neutral-700 text-neutral-100 font-medium transition">Subir todo ahora</button>
-        <button type="button" onclick="window.CloudSync?.signOutUser()" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-red-500/20 text-neutral-300 hover:text-red-300 font-medium transition">Cerrar sesión</button>
-      </div>
-
-      <details id="cloudConfigDetails" class="bg-[#131313] rounded-2xl p-3 text-xs">
-        <summary class="cursor-pointer text-neutral-400 hover:text-neutral-200 select-none">Configuración de Firebase (pegar credenciales)</summary>
-        <div class="space-y-2.5 pt-3">
-          <p class="text-[11px] text-neutral-500 leading-relaxed">
-            Pega aquí el objeto JSON de tu proyecto Firebase (o colócalo en <code class="text-neutral-300">DEFAULT_FIREBASE_CONFIG</code> dentro de <code class="text-neutral-300">index.html</code> para que funcione directo en todos tus dispositivos).
-          </p>
-          <textarea id="cloudFirebaseConfigInput" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
-            class="w-full bg-[#222222] rounded-xl p-2.5 text-[11px] font-mono text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none"></textarea>
-          <div class="flex items-center justify-between gap-2">
-            <button type="button" onclick="window.CloudSync?.clearSavedConfig()" class="px-3 py-1.5 rounded-xl text-neutral-400 hover:text-red-400">Limpiar</button>
-            <button type="button" onclick="window.CloudSync?.saveConfigFromModal()" class="px-4 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Guardar configuración</button>
+        <div class="min-w-0 flex-1">
+          <div id="accountModalName" class="text-sm font-semibold text-white truncate">Invitado</div>
+          <div id="accountModalEmail" class="text-xs text-neutral-400 truncate">Inicia sesión para sincronizar PC y móvil</div>
+          <div class="flex items-center gap-1.5 mt-1 text-[11px] text-neutral-500">
+            <span id="cloudModalDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
+            <span id="cloudModalStatusText">Sin iniciar sesión</span>
+            <span id="cloudModalLastSyncText" class="text-neutral-600"></span>
           </div>
         </div>
-      </details>
-
-      <div class="pt-1 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
-        <span>¿Quieres un respaldo extra en Drive?</span>
-        <button type="button" onclick="closeCloudSyncModal(); openDriveModal();" class="px-2.5 py-1 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200">Abrir Google Drive</button>
       </div>
+
+      <!-- Botón principal cuando NO hay sesión -->
+      <div id="cloudSignedOutActions" class="space-y-2">
+        <button id="cloudLoginBtn" type="button" onclick="window.CloudSync?.signInGoogle()" class="w-full py-3 px-4 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 text-xs font-semibold transition flex items-center justify-center gap-2">
+          <span>Iniciar sesión con Google</span>
+        </button>
+      </div>
+
+      <!-- Acciones limpias cuando SÍ hay sesión -->
+      <div id="cloudSignedInActions" class="hidden space-y-2.5">
+        <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-2xl bg-[#131313] text-xs text-neutral-400 cursor-pointer select-none">
+          <input id="clearLocalOnSignOutChk" type="checkbox" class="rounded accent-neutral-200">
+          <span>Borrar datos locales al cerrar sesión <span class="text-neutral-600">(equipos prestados)</span></span>
+        </label>
+        <button type="button" onclick="window.CloudSync?.signOutUser()" class="w-full py-2.5 px-4 rounded-2xl bg-[#242424] hover:bg-red-500/20 text-neutral-200 hover:text-red-300 text-xs font-medium transition">
+          Cerrar sesión
+        </button>
+      </div>
+
+      <!-- Botón Instalar App (PWA) -->
+      <button id="pwaInstallBtn" type="button" onclick="triggerPwaInstall()" class="hidden w-full py-2.5 px-4 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-xs font-semibold transition">
+        Instalar aplicación en este dispositivo
+      </button>
+
+      <!-- Sección plegable: Copias de seguridad -->
+      <details class="bg-[#131313] rounded-2xl p-3.5 text-xs">
+        <summary class="cursor-pointer text-neutral-300 hover:text-white font-medium select-none">Copias de seguridad</summary>
+        <div class="space-y-2 pt-3">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="exportLocalJsonBackup()" class="py-2 px-3 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 transition">Exportar .json</button>
+            <button type="button" onclick="document.getElementById('importJsonInput').click()" class="py-2 px-3 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 transition">Importar .json</button>
+          </div>
+          <button type="button" onclick="closeCloudSyncModal(); openDriveModal();" class="w-full py-2 px-3 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200 flex items-center justify-between transition">
+            <span>Respaldo en Google Drive</span>
+            <span id="driveBackupMiniBadge" class="text-[10px] text-neutral-500">Configurar</span>
+          </button>
+          <button id="cloudForceSyncBtn" type="button" onclick="window.CloudSync?.forceFullPush(true)" class="hidden w-full py-2 px-3 rounded-xl bg-[#1c1c1c] hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition">
+            Forzar resincronización ahora
+          </button>
+        </div>
+      </details>
     </div>
   </div>
 
@@ -775,39 +796,83 @@
     }
 
     function updateDriveUiStatus(customState) {
-      const dot = document.getElementById('driveStatusDot');
-      const label = document.getElementById('driveStatusLabel');
-      const badge = document.getElementById('driveFolderBadge');
       const mStatus = document.getElementById('driveModalStatusText');
       const mFolder = document.getElementById('driveModalFolderText');
       const mSync = document.getElementById('driveModalLastSyncText');
-      if (!dot) return;
+      const miniBadge = document.getElementById('driveBackupMiniBadge');
 
       if (customState === 'syncing') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
-        label.textContent = 'Sincronizando...';
         if (mStatus) mStatus.textContent = 'Sincronizando con Drive...';
+        if (miniBadge) miniBadge.textContent = 'Guardando...';
         return;
       }
 
       if (driveAccessToken) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-        label.textContent = 'Drive conectado';
-        badge.textContent = driveConfig.folderName || 'Conectado';
         if (mStatus) mStatus.textContent = 'Conectado';
+        if (miniBadge) miniBadge.textContent = driveConfig.folderName || 'Conectado';
       } else if (driveConfig.folderId) {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
-        label.textContent = 'Google Drive';
-        badge.textContent = driveConfig.folderName || 'Listo';
         if (mStatus) mStatus.textContent = 'Listo para reconectar';
+        if (miniBadge) miniBadge.textContent = driveConfig.folderName || 'Listo';
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-neutral-600 shrink-0';
-        label.textContent = 'Google Drive';
-        badge.textContent = 'Conectar';
         if (mStatus) mStatus.textContent = 'Sin conectar';
+        if (miniBadge) miniBadge.textContent = 'Configurar';
       }
       if (mFolder) mFolder.textContent = driveConfig.folderName || 'Sin carpeta elegida';
       if (mSync) mSync.textContent = driveLastSyncLabel;
+    }
+
+    /* ==========================================================================
+       SOPORTE PWA INSTALABLE (PC Y MÓVIL)
+       ========================================================================== */
+    let deferredInstallPrompt = null;
+
+    function setupDynamicPwaManifest() {
+      try {
+        const iconSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='128' fill='#161616'/><circle cx='176' cy='256' r='48' fill='#f5f5f5'/><rect x='272' y='224' width='112' height='64' rx='32' fill='#737373'/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: 'Bullet Journal + Anytype',
+          short_name: 'Bullet Journal',
+          description: 'Tu Bullet Journal minimalista sincronizado en tiempo real',
+          start_url: location.href.split('#')[0],
+          display: 'standalone',
+          background_color: '#111111',
+          theme_color: '#111111',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = URL.createObjectURL(blob);
+        document.head.appendChild(link);
+      } catch (e) {}
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('pwaInstallBtn');
+      if (btn) btn.classList.add('hidden');
+      showToast('Aplicación instalada');
+    });
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        document.getElementById('pwaInstallBtn')?.classList.add('hidden');
+      }
     }
 
     function openDriveModal() {
@@ -849,7 +914,7 @@
             driveAccessToken = tokenResponse.access_token;
             driveConfig.wasConnected = true;
             saveDriveConfig();
-            if (!silent) showToast('Sesión iniciada con Google');
+            if (!silent) showToast('Sesión iniciada con Google Drive');
             await detectExistingDriveDb();
             if (!driveConfig.folderId && !silent) {
               loadDriveFoldersList();
@@ -873,7 +938,7 @@
       driveConfig.fileId = '';
       driveConfig.wasConnected = false;
       saveDriveConfig();
-      showToast('Cuenta de Google desconectada');
+      showToast('Cuenta de Google Drive desconectada');
     }
 
     async function detectExistingDriveDb() {
@@ -3901,6 +3966,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      setupDynamicPwaManifest();
       renderAll();
     });
 
@@ -4005,46 +4071,86 @@
 
     function setCloudUi(status, detail = '') {
       const dot = document.getElementById('cloudStatusDot');
-      const label = document.getElementById('cloudStatusLabel');
-      const badge = document.getElementById('cloudStatusBadge');
+      const modalDot = document.getElementById('cloudModalDot');
+      const accAvatar = document.getElementById('accountAvatar');
+      const accName = document.getElementById('accountName');
+      const accSub = document.getElementById('accountSub');
+      const mAvatar = document.getElementById('accountModalAvatar');
+      const mName = document.getElementById('accountModalName');
+      const mEmail = document.getElementById('accountModalEmail');
       const mStatus = document.getElementById('cloudModalStatusText');
-      const mUser = document.getElementById('cloudModalUserText');
       const mSync = document.getElementById('cloudModalLastSyncText');
+      const signedOutBox = document.getElementById('cloudSignedOutActions');
+      const signedInBox = document.getElementById('cloudSignedInActions');
+      const forceSyncBtn = document.getElementById('cloudForceSyncBtn');
       if (!dot) return;
 
-      if (status === 'syncing') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
-        label.textContent = 'Sincronizando...';
-        if (mStatus) mStatus.textContent = 'Sincronizando cambios...';
-      } else if (status === 'connected') {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
-        label.textContent = 'Nube activa';
-        badge.textContent = 'En vivo';
-        if (mStatus) mStatus.textContent = 'Conectado en tiempo real';
-      } else if (status === 'ready') {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
-        label.textContent = 'Nube (Tiempo real)';
-        badge.textContent = 'Iniciar sesión';
-        if (mStatus) mStatus.textContent = 'Listo para iniciar sesión';
+      const isOffline = !navigator.onLine;
+      const effectiveStatus = (isOffline && currentUser) ? 'offline' : status;
+
+      // Render avatar y datos de perfil
+      const defaultAvatarSvg = `<svg class="w-4 h-4 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"></path></svg>`;
+      if (currentUser) {
+        const displayName = currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Mi cuenta');
+        const initial = displayName.charAt(0).toUpperCase();
+        const avatarHtml = currentUser.photoURL
+          ? `<img src="${currentUser.photoURL}" alt="${escapeHtml(displayName)}" referrerpolicy="no-referrer" class="w-full h-full object-cover">`
+          : `<span>${escapeHtml(initial)}</span>`;
+
+        if (accAvatar) accAvatar.innerHTML = avatarHtml;
+        if (mAvatar) mAvatar.innerHTML = avatarHtml;
+        if (accName) accName.textContent = displayName;
+        if (mName) mName.textContent = displayName;
+        if (mEmail) mEmail.textContent = currentUser.email || '';
+        if (signedOutBox) signedOutBox.classList.add('hidden');
+        if (signedInBox) signedInBox.classList.remove('hidden');
+        if (forceSyncBtn) forceSyncBtn.classList.remove('hidden');
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-neutral-600 shrink-0';
-        label.textContent = 'Nube (Tiempo real)';
-        badge.textContent = 'Configurar';
-        if (mStatus) mStatus.textContent = detail || 'Sin configurar';
+        if (accAvatar) accAvatar.innerHTML = defaultAvatarSvg;
+        if (mAvatar) mAvatar.innerHTML = defaultAvatarSvg;
+        if (accName) accName.textContent = 'Iniciar sesión';
+        if (accSub) accSub.textContent = 'Sincronizar dispositivos';
+        if (mName) mName.textContent = 'Invitado';
+        if (mEmail) mEmail.textContent = 'Inicia sesión para sincronizar PC y móvil';
+        if (signedOutBox) signedOutBox.classList.remove('hidden');
+        if (signedInBox) signedInBox.classList.add('hidden');
+        if (forceSyncBtn) forceSyncBtn.classList.add('hidden');
       }
 
-      if (mUser) mUser.textContent = currentUser ? (currentUser.email || currentUser.displayName || currentUser.uid) : '—';
-      if (mSync) mSync.textContent = lastSyncTimeStr;
+      // Punto silencioso de estado (verde = al día, ámbar = guardando, gris = offline / desconectado)
+      if (effectiveStatus === 'syncing') {
+        dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse ring-2 ring-[#121212]';
+        if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        if (accSub && currentUser) accSub.textContent = 'Guardando...';
+        if (mStatus) mStatus.textContent = 'Guardando cambios...';
+      } else if (effectiveStatus === 'offline') {
+        dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-neutral-500 ring-2 ring-[#121212]';
+        if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-neutral-500 shrink-0';
+        if (accSub && currentUser) accSub.textContent = 'Sin conexión (guardado local)';
+        if (mStatus) mStatus.textContent = 'Sin conexión';
+      } else if (effectiveStatus === 'connected') {
+        dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#121212]';
+        if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        if (accSub && currentUser) accSub.textContent = currentUser.email || 'Sincronizado';
+        if (mStatus) mStatus.textContent = 'Sincronizado';
+      } else {
+        dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-neutral-600 ring-2 ring-[#121212]';
+        if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-neutral-600 shrink-0';
+        if (mStatus) mStatus.textContent = detail || 'Sin iniciar sesión';
+      }
+
+      if (mSync) mSync.textContent = (currentUser && lastSyncTimeStr !== '—') ? `· ${lastSyncTimeStr}` : '';
     }
 
-    function markSyncTime() {
-      const now = new Date();
-      lastSyncTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
-    }
-
-    function cleanDocData(obj) {
-      return JSON.parse(JSON.stringify(obj));
-    }
+    window.addEventListener('online', () => {
+      if (currentUser) {
+        setCloudUi('connected');
+        pushDiffToFirestore(false, false);
+      }
+    });
+    window.addEventListener('offline', () => {
+      if (currentUser) setCloudUi('offline');
+    });
 
     function userColRef(colName) {
       return collection(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName);
@@ -4054,8 +4160,17 @@
       return doc(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName, docId);
     }
 
+    function cleanDocData(obj) {
+      return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
+    }
+
+    function markSyncTime() {
+      const now = new Date();
+      lastSyncTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
     function detachListeners() {
-      unsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
+      unsubscribers.forEach(u => { try { u(); } catch (e) {} });
       unsubscribers = [];
     }
 
@@ -4064,53 +4179,52 @@
       if (!fbDb || !currentUser) return;
 
       const handleSnapshotError = (err) => {
-        console.error('Firestore listener error:', err);
-        setCloudUi('unconfigured', 'Error de permisos en Firestore');
+        console.error('Firestore snapshot error:', err);
       };
 
       const mergeCollectionSnapshot = (colName, snap) => {
         let changed = false;
-        const activeEditingId = document.activeElement?.dataset?.blockId || null;
 
-        snap.forEach((docSnap) => {
-          const remoteItem = docSnap.data();
-          if (!remoteItem || !remoteItem.id) return;
-          const serialized = JSON.stringify(remoteItem);
-          lastSyncedMap[colName][remoteItem.id] = serialized;
-
-          if (colName === 'reflections') {
-            const loc = state.reflections[remoteItem.id];
-            if (!loc || Number(remoteItem.updatedAt || 0) > Number(loc.updatedAt || 0)) {
-              state.reflections[remoteItem.id] = {
-                mind: remoteItem.mind || '',
-                priority: remoteItem.priority || '',
-                updatedAt: remoteItem.updatedAt || Date.now()
-              };
+        if (colName === 'reflections') {
+          snap.forEach((docSnap) => {
+            const data = docSnap.data();
+            const id = docSnap.id;
+            const cur = state.reflections[id];
+            const remTs = Number(data.updatedAt || 0);
+            const locTs = Number(cur?.updatedAt || 0);
+            lastSyncedMap.reflections[id] = JSON.stringify(cleanDocData(data));
+            if (!cur || remTs > locTs) {
+              state.reflections[id] = { mind: data.mind || '', priority: data.priority || '', updatedAt: remTs };
               changed = true;
             }
-            return;
-          }
-
-          const arr = state[colName];
-          const idx = arr.findIndex(x => x.id === remoteItem.id);
-          if (idx === -1) {
-            arr.push(remoteItem);
-            changed = true;
-          } else {
-            const locItem = arr[idx];
-            // No interrumpir el bloque exacto en el que el usuario está escribiendo ahora
-            if (colName === 'entries' && activeEditingId && activeEditingId === remoteItem.id) return;
-
-            const locTs = Number(locItem.updatedAt || locItem.createdAt || 0);
-            const remTs = Number(remoteItem.updatedAt || remoteItem.createdAt || 0);
-            if (remTs > locTs || JSON.stringify(locItem) !== serialized) {
-              if (remTs >= locTs) {
-                arr[idx] = remoteItem;
+          });
+        } else {
+          if (!Array.isArray(state[colName])) state[colName] = [];
+          snap.forEach((docSnap) => {
+            const data = { ...docSnap.data(), id: docSnap.id };
+            lastSyncedMap[colName][data.id] = JSON.stringify(cleanDocData(data));
+            const idx = state[colName].findIndex(x => x.id === data.id);
+            if (idx === -1) {
+              if (colName === 'collections' && data.collapsed === undefined) data.collapsed = true;
+              state[colName].push(data);
+              changed = true;
+            } else {
+              const localItem = state[colName][idx];
+              const remTs = Number(data.updatedAt || data.createdAt || 0);
+              const locTs = Number(localItem.updatedAt || localItem.createdAt || 0);
+              if (remTs > locTs) {
+                if (colName === 'habits') {
+                  data.logs = { ...(localItem.logs || {}), ...(data.logs || {}) };
+                }
+                if (colName === 'collections' && data.collapsed === undefined) {
+                  data.collapsed = localItem.collapsed !== undefined ? localItem.collapsed : true;
+                }
+                state[colName][idx] = data;
                 changed = true;
               }
             }
-          }
-        });
+          });
+        }
 
         if (changed) {
           isApplyingRemote = true;
@@ -4257,66 +4371,49 @@
 
       async signInGoogle() {
         if (!fbAuth && !initFirebaseEngine()) {
-          const det = document.getElementById('cloudConfigDetails');
-          if (det) det.open = true;
-          showToast('Primero pega tu configuración de Firebase');
+          showToast('Servicio de sincronización no disponible');
           return;
         }
         try {
           const provider = new GoogleAuthProvider();
           await signInWithPopup(fbAuth, provider);
-          showToast('Sesión iniciada: sincronización automática activa');
+          closeCloudSyncModal();
+          showToast('Sesión iniciada');
         } catch (e) {
           console.error('Google Sign-In error:', e);
-          showToast('No se pudo iniciar sesión (verifica dominios autorizados en Firebase)');
+          showToast('No se pudo iniciar sesión con Google');
         }
       },
 
       async signOutUser() {
         if (!fbAuth || !currentUser) return;
+        const shouldClearLocal = Boolean(document.getElementById('clearLocalOnSignOutChk')?.checked);
         try {
           detachListeners();
           await signOut(fbAuth);
-          showToast('Sesión cerrada');
+          if (shouldClearLocal) {
+            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(NAV_STATE_KEY);
+            state = createDefaultState();
+            currentView = 'scale';
+            currentScale = 'day';
+            activePageId = null;
+            activeCollectionId = null;
+            renderAll();
+            showToast('Sesión cerrada y datos locales limpiados');
+          } else {
+            showToast('Sesión cerrada');
+          }
+          const chk = document.getElementById('clearLocalOnSignOutChk');
+          if (chk) chk.checked = false;
+          closeCloudSyncModal();
         } catch (e) {}
       },
 
-      saveConfigFromModal() {
-        const raw = (document.getElementById('cloudFirebaseConfigInput')?.value || '').trim();
-        if (!raw) { showToast('Pega el JSON de configuración de Firebase'); return; }
-        try {
-          // Permite pegar tanto JSON estricto como el objeto JS copiado desde Firebase Console
-          const normalized = raw
-            .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/, '')
-            .replace(/;\s*$/, '')
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
-          const parsed = JSON.parse(normalized);
-          if (!parsed.apiKey || !parsed.projectId) {
-            showToast('Faltan apiKey o projectId en la configuración');
-            return;
-          }
-          localStorage.setItem(FB_CFG_STORAGE_KEY, JSON.stringify(parsed));
-          showToast('Configuración guardada. Recargando...');
-          setTimeout(() => location.reload(), 700);
-        } catch (e) {
-          showToast('Formato inválido: pega el bloque firebaseConfig');
-        }
-      },
-
-      clearSavedConfig() {
-        localStorage.removeItem(FB_CFG_STORAGE_KEY);
-        showToast('Configuración local eliminada');
-        setTimeout(() => location.reload(), 600);
-      },
-
       refreshModal() {
-        const inp = document.getElementById('cloudFirebaseConfigInput');
-        const cfg = resolveFirebaseConfig();
-        if (inp && cfg) inp.value = JSON.stringify(cfg, null, 2);
         if (currentUser) setCloudUi('connected');
-        else if (cfg) setCloudUi('ready');
-        else setCloudUi('unconfigured');
+        else setCloudUi('ready');
+        updateDriveUiStatus();
       }
     };
 
