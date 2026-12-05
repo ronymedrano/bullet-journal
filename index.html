@@ -2299,26 +2299,26 @@
                 `).join('')}
                 <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
                   class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
-                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('highlight')"
-                  title="Elegir color personalizado de resaltado"
-                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text', this)"
+                  title="Elegir color personalizado de texto"
+                  class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
               </div>
 
               <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
 
-              <!-- Resaltador con colores predefinidos + quitar + selector libre -->
+              <!-- Resaltador con 7 colores predefinidos + quitar + selector libre -->
               <div class="flex items-center gap-1" title="Color de resaltado">
                 <span class="text-[11px] text-neutral-500 mr-0.5 select-none">Resaltar:</span>
-                ${quickHighlightColors.map(col => `
-                  <button type="button" onmousedown="event.preventDefault(); pageHighlightColor='${col}'; execPageFormat('hiliteColor', '${col}')" title="Resaltar con este color"
+                ${quickHighlightColors.map((col, idx) => `
+                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('highlight', ${idx}, this)"
+                    title="Con texto seleccionado: resaltar · Sin selección: cambiar este color"
                     class="w-4 h-4 rounded-md border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
                 `).join('')}
                 <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
                   class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
-                <label title="Elegir cualquier color de resaltado" class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
-                  +
-                  <input type="color" value="${pageHighlightColor}" oninput="pageHighlightColor=this.value; execPageFormat('hiliteColor', this.value)" class="sr-only">
-                </label>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('highlight', this)"
+                  title="Elegir color personalizado de resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
               </div>
 
               <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
@@ -2664,9 +2664,14 @@
       return Boolean(sel && !sel.isCollapsed && sel.toString().length > 0 && isSelectionInsidePageEditor(sel));
     }
 
-    function openNativeColorPicker(initialColor, onPick, onFinish = null) {
+    function openNativeColorPicker(initialColor, onPick, onFinish = null, anchorEl = null) {
       const picker = document.getElementById('paletteColorPicker');
       if (!picker) return;
+      if (anchorEl && anchorEl.getBoundingClientRect) {
+        const rect = anchorEl.getBoundingClientRect();
+        picker.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 40))}px`;
+        picker.style.top = `${Math.max(12, Math.min(rect.bottom + 4, window.innerHeight - 40))}px`;
+      }
       picker.value = /^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : '#f5f5f5';
       picker.oninput = (e) => onPick(e.target.value);
       picker.onchange = (e) => {
@@ -2707,11 +2712,12 @@
           if (kind === 'highlight') pageHighlightColor = newColor;
           saveCustomPalettes();
         },
-        () => showToast('Color guardado en tu paleta')
+        () => showToast('Color guardado en tu paleta'),
+        btnEl
       );
     }
 
-    function handlePalettePlusClick(kind) {
+    function handlePalettePlusClick(kind, btnEl = null) {
       const cmd = kind === 'highlight' ? 'hiliteColor' : 'foreColor';
       const arr = kind === 'highlight' ? customPalettes.highlight : customPalettes.text;
       const hasSel = hasActivePageTextSelection();
@@ -2724,7 +2730,9 @@
           (newColor) => {
             if (kind === 'highlight') pageHighlightColor = newColor;
             applyColorWithSavedRange(cmd, newColor);
-          }
+          },
+          null,
+          btnEl
         );
       } else {
         // Sin texto seleccionado: añadir o actualizar el último color de la paleta
@@ -2742,7 +2750,8 @@
             saveCustomPalettes();
             renderMainBody();
             showToast('Color añadido a tu paleta');
-          }
+          },
+          btnEl
         );
       }
     }
