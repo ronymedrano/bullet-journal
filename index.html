@@ -2282,23 +2282,6 @@
                     title="Con texto seleccionado: aplicar · Sin selección: cambiar este color"
                     class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
                 `).join('')}
-                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text')"
-                  title="Elegir color personalizado de texto"
-                  class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
-              </div>
-
-              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
-
-              <!-- Resaltador con 7 colores predefinidos + quitar + selector libre -->
-              <div class="flex items-center gap-1" title="Color de resaltado">
-                <span class="text-[11px] text-neutral-500 mr-0.5 select-none">Resaltar:</span>
-                ${quickHighlightColors.map((col, idx) => `
-                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('highlight', ${idx}, this)"
-                    title="Con texto seleccionado: resaltar · Sin selección: cambiar este color"
-                    class="w-4 h-4 rounded-md border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
-                `).join('')}
-                <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
-                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
                 <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text', this)"
                   title="Elegir color personalizado de texto"
                   class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
