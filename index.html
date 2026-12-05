@@ -1423,6 +1423,21 @@
         bottomNav.classList.toggle('hidden', currentView === 'page');
       }
 
+      // En vista Hoja, fijar cabecera + barra de formato y dejar scroll independiente solo al contenido
+      const mainContainer = document.getElementById('mainScrollContainer');
+      const mainBodyEl = document.getElementById('mainBody');
+      if (mainContainer && mainBodyEl) {
+        if (currentView === 'page') {
+          mainContainer.classList.remove('overflow-y-auto', 'pb-28');
+          mainContainer.classList.add('overflow-hidden');
+          mainBodyEl.classList.add('min-h-0', 'flex', 'flex-col', 'overflow-hidden');
+        } else {
+          mainContainer.classList.add('overflow-y-auto', 'pb-28');
+          mainContainer.classList.remove('overflow-hidden');
+          mainBodyEl.classList.remove('min-h-0', 'flex', 'flex-col', 'overflow-hidden');
+        }
+      }
+
       if (currentView === 'scale') {
         dateNav.classList.remove('hidden');
         const d = parseIsoDate(currentDate);
@@ -2128,12 +2143,12 @@
     function keepElementComfortablyVisible(el) {
       if (!el) return;
       try {
-        const container = document.getElementById('mainScrollContainer');
+        const container = document.getElementById('pageBlocksScrollContainer') || document.getElementById('mainScrollContainer');
         if (!container) return;
         const cRect = container.getBoundingClientRect();
         const eRect = el.getBoundingClientRect();
-        const topMargin = 140;
-        const bottomMargin = Math.max(140, cRect.height * 0.28);
+        const topMargin = 48;
+        const bottomMargin = Math.max(120, cRect.height * 0.25);
 
         if (eRect.bottom > cRect.bottom - bottomMargin) {
           const delta = eRect.bottom - (cRect.bottom - bottomMargin);
@@ -2181,95 +2196,103 @@
       }
 
       const quickTextColors = ['#f5f5f5', '#a3a3a3', '#f87171', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'];
+      const quickHighlightColors = ['#854d0e', '#166534', '#075985', '#581c87', '#7f1d1d', '#3f3f46'];
 
       return `
-        <div class="max-w-3xl mx-auto space-y-4 pb-[48vh]">
-          <!-- Barra superior de la hoja: Volver + Propiedades -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-            <button type="button" onclick="goBackFromPage()"
-              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition">
-              <span>←</span>
-              <span>Volver</span>
-            </button>
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <select onchange="updatePageCollection('${pg.id}', this.value)" title="Colección de la hoja"
-                class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
-                <option value="">Sin colección</option>
-                ${state.collections.map(c => `<option value="${c.id}" ${curColId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
-              </select>
-              <input type="date" value="${pg.date || ''}" onchange="updatePageDate('${pg.id}', this.value)" title="Fecha de la hoja"
-                class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1 text-neutral-300 focus:outline-none">
-              <button type="button" onclick="toggleEntryUrgent('${pg.id}')" title="Marcar urgente"
-                class="px-2.5 py-1.5 rounded-xl font-semibold transition ${pg.urgent ? 'bg-amber-400 text-neutral-950' : 'bg-[#1a1a1a] text-neutral-400 hover:text-white'}">!</button>
-            </div>
-          </div>
-
-          <!-- Título y descripción opcional -->
-          <div class="space-y-1.5">
-            <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
-              placeholder="Título de la hoja..."
-              class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
-            <input type="text" value="${escapeHtml(pg.description || '')}" oninput="updatePageField('${pg.id}', 'description', this.value)"
-              placeholder="Añade una descripción breve (opcional)..."
-              class="w-full bg-transparent text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none">
-          </div>
-
-          <!-- Barra de formato enriquecido fija -->
-          <div class="sticky top-[68px] z-10 bg-[#181818]/95 backdrop-blur-md border border-neutral-800/80 rounded-2xl px-2.5 py-2 flex flex-wrap items-center gap-1.5 shadow-lg">
-            <button type="button" onmousedown="event.preventDefault(); execPageFormat('bold')" title="Negrita (Ctrl+B)"
-              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs font-bold text-neutral-200 flex items-center justify-center">B</button>
-            <button type="button" onmousedown="event.preventDefault(); execPageFormat('italic')" title="Cursiva (Ctrl+I)"
-              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs italic text-neutral-200 flex items-center justify-center">I</button>
-            <button type="button" onmousedown="event.preventDefault(); execPageFormat('underline')" title="Subrayado (Ctrl+U)"
-              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs underline text-neutral-200 flex items-center justify-center">U</button>
-            <button type="button" onmousedown="event.preventDefault(); execPageFormat('strikeThrough')" title="Tachado"
-              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs line-through text-neutral-200 flex items-center justify-center">S</button>
-
-            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
-
-            <!-- Colores rápidos de texto + selector libre -->
-            <div class="flex items-center gap-1">
-              ${quickTextColors.map(col => `
-                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '${col}')" title="Color de texto"
-                  class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
-              `).join('')}
-              <label title="Elegir cualquier color de texto" class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
-                +
-                <input type="color" value="#f5f5f5" oninput="execPageFormat('foreColor', this.value)" class="sr-only">
-              </label>
-            </div>
-
-            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
-
-            <!-- Resaltador + selector libre de color -->
-            <div class="flex items-center gap-1">
-              <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', pageHighlightColor)" title="Resaltar texto seleccionado"
-                class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 flex items-center gap-1.5">
-                <span id="highlightSwatchDot" class="w-2.5 h-2.5 rounded-sm" style="background-color:${pageHighlightColor}"></span>
-                <span>Resaltar</span>
+        <div class="max-w-3xl w-full mx-auto flex flex-col flex-1 min-h-0">
+          <!-- Sector superior fijo de la hoja (siempre visible al hacer scroll) -->
+          <div class="shrink-0 space-y-3 pb-3 bg-[#111111]">
+            <!-- Barra superior de la hoja: Volver + Propiedades -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onclick="goBackFromPage()"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition">
+                <span>←</span>
+                <span>Volver</span>
               </button>
-              <label title="Color personalizado de resaltador" class="w-6 h-6 rounded-lg bg-[#242424] hover:bg-neutral-700 flex items-center justify-center cursor-pointer text-[11px] text-neutral-300">
-                🎨
-                <input type="color" value="${pageHighlightColor}" oninput="pageHighlightColor=this.value; document.getElementById('highlightSwatchDot').style.backgroundColor=this.value; execPageFormat('hiliteColor', this.value)" class="sr-only">
-              </label>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select onchange="updatePageCollection('${pg.id}', this.value)" title="Colección de la hoja"
+                  class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
+                  <option value="">Sin colección</option>
+                  ${state.collections.map(c => `<option value="${c.id}" ${curColId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
+                </select>
+                <input type="date" value="${pg.date || ''}" onchange="updatePageDate('${pg.id}', this.value)" title="Fecha de la hoja"
+                  class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1 text-neutral-300 focus:outline-none">
+                <button type="button" onclick="toggleEntryUrgent('${pg.id}')" title="Marcar urgente"
+                  class="px-2.5 py-1.5 rounded-xl font-semibold transition ${pg.urgent ? 'bg-amber-400 text-neutral-950' : 'bg-[#1a1a1a] text-neutral-400 hover:text-white'}">!</button>
+              </div>
             </div>
 
-            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+            <!-- Título y descripción opcional -->
+            <div class="space-y-1">
+              <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
+                placeholder="Título de la hoja..."
+                class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
+              <input type="text" value="${escapeHtml(pg.description || '')}" oninput="updatePageField('${pg.id}', 'description', this.value)"
+                placeholder="Añade una descripción breve (opcional)..."
+                class="w-full bg-transparent text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none">
+            </div>
 
-            <button type="button" onmousedown="event.preventDefault(); addPageBlock('${pg.id}', 'table', '', null, false)" title="Insertar tabla editable"
-              class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
-              + Tabla
-            </button>
+            <!-- Barra de formato enriquecido fija -->
+            <div class="bg-[#181818] border border-neutral-800/80 rounded-2xl px-2.5 py-2 flex flex-wrap items-center gap-1.5 shadow-lg">
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('bold')" title="Negrita (Ctrl+B)"
+                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs font-bold text-neutral-200 flex items-center justify-center">B</button>
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('italic')" title="Cursiva (Ctrl+I)"
+                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs italic text-neutral-200 flex items-center justify-center">I</button>
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('underline')" title="Subrayado (Ctrl+U)"
+                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs underline text-neutral-200 flex items-center justify-center">U</button>
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('strikeThrough')" title="Tachado"
+                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs line-through text-neutral-200 flex items-center justify-center">S</button>
+
+              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+              <!-- Colores rápidos de texto + selector libre -->
+              <div class="flex items-center gap-1" title="Color de texto">
+                ${quickTextColors.map(col => `
+                  <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '${col}')" title="Color de texto"
+                    class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+                `).join('')}
+                <label title="Elegir cualquier color de texto" class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
+                  +
+                  <input type="color" value="#f5f5f5" oninput="execPageFormat('foreColor', this.value)" class="sr-only">
+                </label>
+              </div>
+
+              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+              <!-- Resaltador con colores predefinidos + quitar + selector libre -->
+              <div class="flex items-center gap-1" title="Color de resaltado">
+                <span class="text-[11px] text-neutral-500 mr-0.5 select-none">Resaltar:</span>
+                ${quickHighlightColors.map(col => `
+                  <button type="button" onmousedown="event.preventDefault(); pageHighlightColor='${col}'; execPageFormat('hiliteColor', '${col}')" title="Resaltar con este color"
+                    class="w-4 h-4 rounded-md border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+                `).join('')}
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
+                <label title="Elegir cualquier color de resaltado" class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
+                  +
+                  <input type="color" value="${pageHighlightColor}" oninput="pageHighlightColor=this.value; execPageFormat('hiliteColor', this.value)" class="sr-only">
+                </label>
+              </div>
+
+              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+              <button type="button" onmousedown="event.preventDefault(); addPageBlock('${pg.id}', 'table', '', null, false)" title="Insertar tabla editable"
+                class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
+                + Tabla
+              </button>
+            </div>
           </div>
 
-          <!-- Lienzo de bloques de la hoja -->
-          <div class="relative bg-[#151515] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[340px]">
-            <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
-            ${renderedBlocksHtml.join('')}
-            <button type="button" onclick="addPageBlock('${pg.id}', 'paragraph', '', null, true)"
-              class="w-full text-left px-2 py-2.5 text-xs text-neutral-600 hover:text-neutral-400 transition">
-              + Escribe / para insertar bloque o haz clic aquí para añadir línea...
-            </button>
+          <!-- Área independiente con scroll solo para el contenido de la hoja -->
+          <div id="pageBlocksScrollContainer" class="flex-1 min-h-0 overflow-y-auto pr-1 pb-[42vh]">
+            <div class="relative bg-[#151515] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[340px]">
+              <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
+              ${renderedBlocksHtml.join('')}
+              <button type="button" onclick="addPageBlock('${pg.id}', 'paragraph', '', null, true)"
+                class="w-full text-left px-2 py-2.5 text-xs text-neutral-600 hover:text-neutral-400 transition">
+                + Escribe / para insertar bloque o haz clic aquí para añadir línea...
+              </button>
+            </div>
           </div>
         </div>
       `;
