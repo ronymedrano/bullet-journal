@@ -1,30 +1,27 @@
 <!DOCTYPE html>
-<html lang="es" class="dark"><head>
+<html lang="es" class="dark">
+<head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Bullet Journal + Anytype App</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-  <script src="https://accounts.google.com/gsi/client" async="" defer=""></script>
-  <script src="https://apis.google.com/js/api.js" async="" defer=""></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
   <style>
     * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
     html, body {
       background-color: #111111;
       color: #f5f5f5;
-      height: 100%;
       overflow: hidden;
+      height: 100dvh;
       margin: 0;
       padding: 0;
       color-scheme: dark;
     }
-    input[type="date"],
-    input[type="time"],
-    select {
-      color-scheme: dark;
-    }
+    input[type="date"], input[type="time"], select { color-scheme: dark; }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #262626; border-radius: 9999px; }
@@ -40,28 +37,28 @@
     .drag-drop-before { border-top: 2px solid #ffffff !important; }
     .drag-drop-after { border-bottom: 2px solid #ffffff !important; }
     .drag-drop-inside { background-color: rgba(38, 38, 38, 0.88) !important; }
+    .page-table { border-collapse: collapse; width: 100%; }
     .page-table td {
-      border: 1px solid #2b2b2b;
-      padding: 8px 10px;
-      min-width: 90px;
+      border: 1px solid #2e2e2e;
+      padding: 6px 10px;
+      min-width: 72px;
       vertical-align: top;
+      font-size: 0.85rem;
+      color: #e5e5e5;
       outline: none;
     }
-    .page-table td:focus {
-      background-color: rgba(255, 255, 255, 0.04);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
-    }
     .page-table td.active-cell {
-      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.65);
+      background-color: rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
     }
   </style>
 </head>
-<body class="bg-[#111111] text-neutral-100 h-[100dvh] w-full overflow-hidden flex selection:bg-neutral-700 selection:text-white">
+<body class="bg-[#111111] text-neutral-100 h-[100dvh] w-full flex overflow-hidden selection:bg-neutral-700 selection:text-white">
   <!-- Backdrop móvil para el menú lateral -->
   <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/75 z-30 hidden lg:hidden transition-opacity"></div>
 
-  <!-- Sidebar izquierdo fijo e independiente -->
-  <aside id="sidebar" class="fixed lg:static top-0 left-0 z-40 h-[100dvh] w-72 bg-[#141414] border-r border-neutral-800/60 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-all duration-200 ease-out select-none overflow-hidden shrink-0">
+  <!-- Sidebar izquierdo independiente -->
+  <aside id="sidebar" class="fixed lg:relative top-0 left-0 z-40 h-[100dvh] w-72 bg-[#141414] flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-all duration-200 ease-out select-none overflow-hidden shrink-0">
     <div id="sidebarInner" class="p-4 space-y-5 overflow-y-auto flex-1 min-h-0">
       <!-- Bandeja de entrada + botón minimalista para minimizar barra lateral -->
       <div class="flex items-center gap-1.5">
@@ -102,14 +99,15 @@
               <svg class="w-3.5 h-3.5 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="7" r="2.5"></circle><circle cx="12" cy="18" r="2.5"></circle><path d="M8.2 7.2l7.5 1.1M7.3 8.1l3.6 7.8M16.5 9.1l-3.2 6.8"></path></svg>
               <span>Grafo</span>
             </span>
-            <span id="graphNodesBadge" class="text-xs text-neutral-500">3</span>
+            <span id="graphNodesBadge" class="text-xs text-neutral-500">2</span>
           </button>
         </div>
       </div>
 
       <!-- COLECCIONES -->
       <div>
-        <div ondragover="handleColRootDragOver(event)" ondragleave="handleColRootDragLeave(event)" ondrop="handleColRootDrop(event)" class="px-3 mb-2 flex items-center justify-between rounded-lg transition">
+        <div ondragover="handleColRootDragOver(event)" ondragleave="handleColRootDragLeave(event)" ondrop="handleColRootDrop(event)"
+          class="px-3 mb-2 flex items-center justify-between rounded-lg transition">
           <span class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Colecciones</span>
           <button onclick="openCollectionModal()" title="Nueva colección" class="w-6 h-6 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-800 transition text-base leading-none">+</button>
         </div>
@@ -144,8 +142,8 @@
     </div>
   </aside>
 
-  <!-- Contenedor principal con scroll independiente -->
-  <main id="mainScrollContainer" class="flex-1 min-w-0 h-[100dvh] overflow-y-auto overflow-x-hidden flex flex-col pb-28">
+  <!-- Contenedor principal independiente -->
+  <main id="mainScrollContainer" class="flex-1 min-w-0 h-[100dvh] overflow-y-auto flex flex-col relative">
     <!-- Cabecera superior -->
     <header class="sticky top-0 z-20 bg-[#111111]/95 backdrop-blur-md px-4 sm:px-8 py-4 flex items-center justify-between gap-3 shrink-0">
       <div class="flex items-center gap-3 min-w-0">
@@ -156,8 +154,8 @@
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="3"></rect><path d="M9 3v18"></path><path d="M13 9l3 3-3 3"></path></svg>
         </button>
         <div class="min-w-0">
-          <div id="headerSubtitle" class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">HOJA</div>
-          <h1 id="headerTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">hoja 1</h1>
+          <div id="headerSubtitle" class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">HOY</div>
+          <h1 id="headerTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">Hoy</h1>
         </div>
       </div>
 
@@ -183,18 +181,18 @@
           </button>
         </div>
 
-        <button id="headerFilterBtn" onclick="toggleSearchBar()" title="Filtros" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition hidden">
+        <button id="headerFilterBtn" onclick="toggleSearchBar()" title="Filtros" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
         </button>
 
-        <button id="headerSearchBtn" onclick="toggleSearchBar(true)" title="Buscar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition hidden">
+        <button id="headerSearchBtn" onclick="toggleSearchBar(true)" title="Buscar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
         </button>
       </div>
     </header>
 
     <!-- Barra de búsqueda y filtros -->
-    <div id="searchFilterBar" class="hidden px-4 sm:px-8 py-3 bg-[#151515] space-y-2.5">
+    <div id="searchFilterBar" class="hidden px-4 sm:px-8 py-3 bg-[#151515] space-y-2.5 shrink-0">
       <div class="flex items-center gap-2">
         <input id="searchInput" type="text" oninput="handleSearchInput(this.value)" placeholder="Buscar tareas, notas, hojas o @colección..." class="flex-1 bg-[#1b1b1b] rounded-xl px-3.5 py-2 text-sm text-white placeholder-neutral-500 focus:outline-none">
         <button onclick="clearFilters()" class="px-3 py-2 rounded-xl text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">Limpiar</button>
@@ -225,11 +223,11 @@
     </div>
 
     <!-- Cuerpo dinámico principal -->
-    <div id="mainBody" class="flex-1 px-4 sm:px-8 pt-2 max-w-6xl w-full mx-auto"></div>
+    <div id="mainBody" class="flex-1 min-h-0 px-4 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto"></div>
   </main>
 
   <!-- Barra inferior flotante -->
-  <div id="bottomFloatingNav" class="fixed bottom-4 left-0 right-0 lg:left-72 z-20 flex items-center justify-center px-4 pointer-events-none transition-all duration-200 hidden">
+  <div id="bottomFloatingNav" class="fixed bottom-4 left-0 right-0 lg:left-72 z-20 flex items-center justify-center px-4 pointer-events-none transition-all duration-200">
     <div class="pointer-events-auto flex items-center gap-2 bg-[#1c1c1c]/95 backdrop-blur-md p-1.5 rounded-full shadow-2xl">
       <div class="flex items-center gap-1">
         <button onclick="setTimeScale('day')" data-scale="day" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Día</button>
@@ -238,6 +236,44 @@
         <button onclick="setTimeScale('year')" data-scale="year" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Año</button>
       </div>
       <button onclick="focusQuickComposer()" title="Nueva entrada" class="w-10 h-10 rounded-full bg-neutral-100 hover:bg-white text-neutral-950 font-bold text-xl flex items-center justify-center shadow-lg active:scale-95 transition">+</button>
+    </div>
+  </div>
+
+  <!-- Modal Editar Evento Completo -->
+  <div id="editEventModal" onclick="if(event.target===this) closeEditEventModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Editar evento</h3>
+        <button onclick="closeEditEventModal()" class="text-neutral-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-neutral-400 block mb-1">Título del evento</label>
+          <input id="editEventTitleInput" type="text" placeholder="Nombre del evento..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-neutral-400 block mb-1">Fecha</label>
+            <input id="editEventDateInput" type="date" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
+          </div>
+          <div>
+            <label class="text-neutral-400 block mb-1">Hora (opcional)</label>
+            <input id="editEventTimeInput" type="time" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
+          </div>
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Descripción o enlace de reunión</label>
+          <textarea id="editEventDescInput" rows="3" placeholder="Pega un enlace de Meet, Zoom, Teams o detalles..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 focus:outline-none resize-none"></textarea>
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Colección</label>
+          <select id="editEventColSelect" class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 focus:outline-none"></select>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button onclick="closeEditEventModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
+        <button onclick="saveEditEventModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar</button>
+      </div>
     </div>
   </div>
 
@@ -264,44 +300,6 @@
       <div class="flex items-center justify-end gap-2 pt-1">
         <button onclick="closeEntryAssignModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
         <button onclick="saveEntryAssignModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Edición Completa de Evento -->
-  <div id="editEventModal" onclick="if(event.target===this) closeEditEventModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
-    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-white">Editar evento</h3>
-        <button onclick="closeEditEventModal()" class="text-neutral-400 hover:text-white text-lg">✕</button>
-      </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="text-neutral-400 block mb-1">Título del evento</label>
-          <input id="editEventTitleInput" type="text" placeholder="Ej. Reunión de proyecto..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
-        </div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="text-neutral-400 block mb-1">Fecha</label>
-            <input id="editEventDateInput" type="date" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
-          </div>
-          <div>
-            <label class="text-neutral-400 block mb-1">Hora (opcional)</label>
-            <input id="editEventTimeInput" type="time" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
-          </div>
-        </div>
-        <div>
-          <label class="text-neutral-400 block mb-1">Descripción o enlace de reunión (Meet, Zoom, Teams...)</label>
-          <textarea id="editEventDescInput" rows="3" placeholder="Pega aquí el enlace o detalles del evento..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none resize-none"></textarea>
-        </div>
-        <div>
-          <label class="text-neutral-400 block mb-1">Colección vinculada</label>
-          <select id="editEventColSelect" class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 focus:outline-none"></select>
-        </div>
-      </div>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button onclick="closeEditEventModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
-        <button onclick="saveEditEventModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar cambios</button>
       </div>
     </div>
   </div>
@@ -391,7 +389,7 @@
         </div>
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Carpeta activa:</span>
-          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Sin carpeta elegida</span>
+          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Automática</span>
         </div>
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Última sincronización:</span>
@@ -412,7 +410,8 @@
           <button type="button" onclick="document.getElementById('driveFolderBrowser').classList.add('hidden')" class="text-neutral-500 hover:text-white">✕</button>
         </div>
         <div class="flex items-center gap-1.5">
-          <input id="newDriveFolderNameInput" type="text" placeholder="Nueva carpeta (ej. BulletJournal)..." class="flex-1 bg-[#222222] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-neutral-600 focus:outline-none">
+          <input id="newDriveFolderNameInput" type="text" placeholder="Nueva carpeta (ej. BulletJournal)..."
+            class="flex-1 bg-[#222222] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-neutral-600 focus:outline-none">
           <button type="button" onclick="createDriveFolderNative()" class="px-3 py-1.5 rounded-xl bg-neutral-200 hover:bg-white text-neutral-950 font-semibold shrink-0">Crear</button>
         </div>
         <div id="driveFoldersListContainer" class="max-h-40 overflow-y-auto space-y-1"></div>
@@ -423,7 +422,8 @@
         <div class="space-y-2.5 pt-3">
           <div>
             <label class="text-neutral-400 block mb-1">ID de cliente OAuth (Client ID)</label>
-            <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com" class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
+            <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com"
+              class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
           </div>
           <div class="flex justify-end">
             <button type="button" onclick="disconnectGoogleDrive()" class="px-3 py-1.5 rounded-xl bg-red-500/15 text-red-400 hover:bg-red-500/25">Desconectar cuenta</button>
@@ -441,16 +441,42 @@
     </div>
   </div>
 
+  <!-- Inputs ocultos globales -->
+  <input id="paletteColorPicker" type="color" class="fixed opacity-0 pointer-events-none w-1 h-1" style="top:0;left:0;" oninput="handlePalettePickerInput(this.value)" onchange="handlePalettePickerChange(this.value)">
   <input id="importJsonInput" type="file" accept="application/json" class="hidden" onchange="importLocalJsonBackup(event)">
   <input id="hiddenImageInput" type="file" accept="image/*" class="hidden" onchange="handleHiddenImageFile(event)">
-  <input id="paletteColorPicker" type="color" class="fixed opacity-0 pointer-events-none w-0 h-0" tabindex="-1">
   <div id="toastBox" class="fixed top-4 right-4 z-50 bg-neutral-900 text-neutral-100 text-xs px-4 py-2.5 rounded-2xl shadow-xl hidden">Listo</div>
 
   <script>
     const STORAGE_KEY = 'bujo_anytype_v6';
     const NAV_STATE_KEY = 'bujo_nav_state_v1';
+    const PALETTE_KEY = 'bujo_color_palettes_v1';
     const MONTHS_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
     const DAYS_SHORT_ES = ['dom','lun','mar','mié','jue','vie','sáb'];
+
+    const DEFAULT_TEXT_COLORS = ['#f5f5f5', '#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
+    const DEFAULT_HILITE_COLORS = ['#78350f', '#14532d', '#1e3a8a', '#581c87', '#7f1d1d', '#3f3f46', '#0f766e'];
+
+    function loadPalettes() {
+      try {
+        const raw = localStorage.getItem(PALETTE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            text: Array.isArray(parsed.text) && parsed.text.length === 7 ? parsed.text : [...DEFAULT_TEXT_COLORS],
+            hilite: Array.isArray(parsed.hilite) && parsed.hilite.length === 7 ? parsed.hilite : [...DEFAULT_HILITE_COLORS]
+          };
+        }
+      } catch (e) {}
+      return { text: [...DEFAULT_TEXT_COLORS], hilite: [...DEFAULT_HILITE_COLORS] };
+    }
+
+    let colorPalettes = loadPalettes();
+    let activeColorPickerCtx = { mode: 'text', index: -1, hasSelection: false, savedRange: null };
+
+    function savePalettes() {
+      try { localStorage.setItem(PALETTE_KEY, JSON.stringify(colorPalettes)); } catch (e) {}
+    }
 
     function toIsoDate(d) {
       const y = d.getFullYear();
@@ -501,17 +527,10 @@
     }
 
     function linkifyText(str) {
-      const escaped = escapeHtml(str);
-      return escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
-        return `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-sky-400 hover:text-sky-300 underline break-all">${url}</a>`;
-      });
-    }
-
-    function isUserActivelyEditing() {
-      const el = document.activeElement;
-      if (!el) return false;
-      const tag = el.tagName ? el.tagName.toUpperCase() : '';
-      return el.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA';
+      const escaped = escapeHtml(str || '');
+      return escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) =>
+        `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-sky-400 hover:underline break-all">${url}</a>`
+      );
     }
 
     function createDefaultState() {
@@ -531,7 +550,7 @@
     }
 
     let state = loadState();
-    let localSaveDebounceTimer = null;
+    let localSaveTimer = null;
 
     function loadState() {
       try {
@@ -556,30 +575,26 @@
 
     function saveState() {
       try {
-        clearTimeout(localSaveDebounceTimer);
         state._updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         scheduleDriveAutoSync();
       } catch (e) {
-        showToast('Memoria local llena: intenta usar imágenes más ligeras.');
+        showToast('Memoria local llena: intenta usar imágenes más ligeras o enlaces.');
       }
     }
 
     function scheduleLocalSave() {
       state._updatedAt = Date.now();
-      clearTimeout(localSaveDebounceTimer);
-      localSaveDebounceTimer = setTimeout(() => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          scheduleDriveAutoSync();
-        } catch (e) {}
-      }, 350);
+      clearTimeout(localSaveTimer);
+      localSaveTimer = setTimeout(() => {
+        saveState();
+      }, 650);
     }
 
     function flushPendingSave() {
-      if (localSaveDebounceTimer) {
-        clearTimeout(localSaveDebounceTimer);
-        localSaveDebounceTimer = null;
+      if (localSaveTimer) {
+        clearTimeout(localSaveTimer);
+        localSaveTimer = null;
         try {
           state._updatedAt = Date.now();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -587,10 +602,16 @@
       }
     }
 
+    window.addEventListener('visibilitychange', () => { if (document.hidden) flushPendingSave(); });
     window.addEventListener('beforeunload', flushPendingSave);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') flushPendingSave();
-    });
+
+    function isUserActivelyEditing() {
+      const ae = document.activeElement;
+      if (!ae) return false;
+      if (ae.isContentEditable) return true;
+      const tag = (ae.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA';
+    }
 
     /* ==========================================================================
        GOOGLE DRIVE SYNC (API v3 + GIS)
@@ -625,9 +646,7 @@
     let driveLastSyncLabel = '—';
 
     function saveDriveConfig() {
-      try {
-        localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveConfig));
-      } catch (e) {}
+      try { localStorage.setItem(DRIVE_CFG_KEY, JSON.stringify(driveConfig)); } catch (e) {}
       updateDriveUiStatus();
     }
 
@@ -806,10 +825,7 @@
             Authorization: `Bearer ${driveAccessToken}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({
-            name,
-            mimeType: 'application/vnd.google-apps.folder'
-          })
+          body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' })
         });
         const folder = await res.json();
         if (folder && folder.id) {
@@ -835,11 +851,7 @@
       if (!driveAccessToken || !driveConfig.folderId) return;
       clearTimeout(driveSyncTimer);
       driveSyncTimer = setTimeout(() => {
-        if (!isUserActivelyEditing()) {
-          syncNowWithDrive(false);
-        } else {
-          scheduleDriveAutoSync();
-        }
+        if (!isUserActivelyEditing()) syncNowWithDrive(false);
       }, 4000);
     }
 
@@ -848,7 +860,6 @@
         if (notify) connectGoogleDrive(false);
         return;
       }
-      const syncStartLocalTs = Number(state._updatedAt || 0);
       updateDriveUiStatus('syncing');
       try {
         let remoteFile = null;
@@ -883,12 +894,10 @@
           if (dlRes.ok) {
             const remoteState = await dlRes.json();
             const remoteUpdated = Number(remoteState._updatedAt || 0);
-            const currentLocalUpdated = Number(state._updatedAt || 0);
-            const localEditedDuringFetch = currentLocalUpdated > syncStartLocalTs;
+            const localUpdated = Number(state._updatedAt || 0);
             const localHasEntries = Array.isArray(state.entries) && state.entries.length > 0;
             const remoteHasEntries = Array.isArray(remoteState.entries) && remoteState.entries.length > 0;
-
-            if (!localEditedDuringFetch && !isUserActivelyEditing() && (remoteUpdated > currentLocalUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
+            if ((remoteUpdated > localUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
               state = {
                 collections: Array.isArray(remoteState.collections) ? remoteState.collections.map(c => ({ ...c, collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed) })) : state.collections,
                 entries: Array.isArray(remoteState.entries) ? remoteState.entries : state.entries,
@@ -897,7 +906,7 @@
                 _updatedAt: Math.max(remoteUpdated, Date.now())
               };
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-              renderAll();
+              if (!isUserActivelyEditing()) renderAll();
               downloadedNewer = true;
             }
           }
@@ -905,13 +914,8 @@
 
         if (!downloadedNewer) {
           const boundary = 'bujo_sync_boundary_' + Date.now();
-          const metadata = {
-            name: DRIVE_DB_FILENAME,
-            mimeType: 'application/json'
-          };
-          if (!remoteFile && driveConfig.folderId) {
-            metadata.parents = [driveConfig.folderId];
-          }
+          const metadata = { name: DRIVE_DB_FILENAME, mimeType: 'application/json' };
+          if (!remoteFile && driveConfig.folderId) metadata.parents = [driveConfig.folderId];
           const body =
             `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
             JSON.stringify(metadata) +
@@ -983,7 +987,7 @@
     }
 
     /* ==========================================================================
-       ESTADO DE NAVEGACIÓN Y PERSISTENCIA DE RUTA
+       ESTADO DE NAVEGACIÓN Y PERSISTENCIA
        ========================================================================== */
     function loadSavedNavState() {
       try {
@@ -1012,13 +1016,7 @@
     function persistNavState() {
       try {
         localStorage.setItem(NAV_STATE_KEY, JSON.stringify({
-          currentView,
-          currentScale,
-          currentDate,
-          activeCollectionId,
-          activeTag,
-          activePageId,
-          previousNavContext
+          currentView, currentScale, currentDate, activeCollectionId, activeTag, activePageId, previousNavContext
         }));
       } catch (e) {}
     }
@@ -1047,7 +1045,7 @@
     let habitsMonthDate = new Date();
     let habitHistoryId = null;
     let habitHistoryYear = new Date().getFullYear();
-    let pendingUploadTarget = { mode: 'composer', entryId: null };
+    let pendingUploadTarget = { mode: 'composer', entryId: null, defaultDate: null, defaultColId: null, targetBlockId: null };
     let desktopSidebarCollapsed = false;
     let slashMenuItems = [];
     let slashMenuSelectedIndex = 0;
@@ -1057,47 +1055,13 @@
     let dragColPosition = null;
     let pageEditorSlashItems = [];
     let pageEditorSlashIndex = 0;
-    let pageHighlightColor = '#854d0e';
-    let activeTableCell = null; // { blockId, r, c }
-
-    const PALETTES_STORAGE_KEY = 'bujo_palettes_v1';
-    const DEFAULT_TEXT_PALETTE = ['#f5f5f5', '#a3a3a3', '#f87171', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'];
-    const DEFAULT_HIGHLIGHT_PALETTE = ['#854d0e', '#166534', '#075985', '#581c87', '#7f1d1d', '#9d174d', '#3f3f46'];
-    let customPalettes = loadCustomPalettes();
-    let savedEditorRange = null;
-
-    function loadCustomPalettes() {
-      try {
-        const raw = localStorage.getItem(PALETTES_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return {
-            text: Array.isArray(parsed.text) && parsed.text.length >= 7 ? parsed.text : [...DEFAULT_TEXT_PALETTE],
-            highlight: Array.isArray(parsed.highlight) && parsed.highlight.length >= 7 ? parsed.highlight : [...DEFAULT_HIGHLIGHT_PALETTE]
-          };
-        }
-      } catch (e) {}
-      return {
-        text: [...DEFAULT_TEXT_PALETTE],
-        highlight: [...DEFAULT_HIGHLIGHT_PALETTE]
-      };
-    }
-
-    function saveCustomPalettes() {
-      try {
-        localStorage.setItem(PALETTES_STORAGE_KEY, JSON.stringify(customPalettes));
-      } catch (e) {}
-    }
+    let activeTableCell = { blockId: null, r: 0, c: 0 };
 
     function navigate(view, param = null) {
       flushPendingSave();
       if (view === 'page' && currentView !== 'page') {
         previousNavContext = {
-          view: currentView,
-          scale: currentScale,
-          date: currentDate,
-          collectionId: activeCollectionId,
-          tag: activeTag
+          view: currentView, scale: currentScale, date: currentDate, collectionId: activeCollectionId, tag: activeTag
         };
       }
       currentView = view;
@@ -1108,6 +1072,10 @@
         activeTag = param;
       } else if (view === 'page') {
         activePageId = param;
+      }
+      if (['habits', 'graph', 'trash', 'page'].includes(view)) {
+        filterPanelOpen = false;
+        document.getElementById('searchFilterBar')?.classList.add('hidden');
       }
       persistNavState();
       if (window.innerWidth < 1024) toggleSidebar(false);
@@ -1149,11 +1117,9 @@
     }
 
     function shiftDate(delta) {
-      if (currentScale === 'day') {
-        currentDate = addDays(currentDate, delta);
-      } else if (currentScale === 'week') {
-        currentDate = addDays(currentDate, delta * 7);
-      } else if (currentScale === 'month') {
+      if (currentScale === 'day') currentDate = addDays(currentDate, delta);
+      else if (currentScale === 'week') currentDate = addDays(currentDate, delta * 7);
+      else if (currentScale === 'month') {
         const d = parseIsoDate(currentDate);
         d.setMonth(d.getMonth() + delta);
         currentDate = toIsoDate(d);
@@ -1239,10 +1205,7 @@
         state.collections.map(c => `<option value="${c.id}" ${filterCollectionId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
     }
 
-    function setFilterCollection(val) {
-      filterCollectionId = val || 'all';
-      renderMainBody();
-    }
+    function setFilterCollection(val) { filterCollectionId = val || 'all'; renderMainBody(); }
 
     function setFilterDatePreset(val) {
       filterDatePreset = val || 'all';
@@ -1303,9 +1266,7 @@
       renderMainBody();
     }
 
-    function getActiveEntries() {
-      return state.entries.filter(e => !e.deleted);
-    }
+    function getActiveEntries() { return state.entries.filter(e => !e.deleted); }
 
     function entryBelongsToCollection(e, colId) {
       if (!colId) return false;
@@ -1341,9 +1302,7 @@
     function getAllTags() {
       const map = {};
       getActiveEntries().forEach(e => {
-        extractTags(e.text).forEach(tag => {
-          map[tag] = (map[tag] || 0) + 1;
-        });
+        extractTags(e.text).forEach(tag => { map[tag] = (map[tag] || 0) + 1; });
       });
       return Object.entries(map).sort((a, b) => b[1] - a[1]);
     }
@@ -1431,41 +1390,28 @@
       const yearModes = document.getElementById('yearModeControls');
       const filterBtn = document.getElementById('headerFilterBtn');
       const searchBtn = document.getElementById('headerSearchBtn');
-      const searchBar = document.getElementById('searchFilterBar');
       const bottomNav = document.getElementById('bottomFloatingNav');
+      const mainContainer = document.getElementById('mainScrollContainer');
+      const mainBody = document.getElementById('mainBody');
 
       dateNav.classList.add('hidden');
       yearModes.classList.add('hidden');
       yearModes.classList.remove('flex');
 
-      // Ocultar filtros y lupa en Hábitos, Grafo, Papelera y Hoja
-      const hideFilterControls = ['habits', 'graph', 'trash', 'page'].includes(currentView);
-      if (filterBtn) filterBtn.classList.toggle('hidden', hideFilterControls);
-      if (searchBtn) searchBtn.classList.toggle('hidden', hideFilterControls);
-      if (hideFilterControls && searchBar) {
-        searchBar.classList.add('hidden');
-        filterPanelOpen = false;
-        if (filterBtn) filterBtn.classList.remove('bg-neutral-800', 'text-white');
-      }
+      const hideFilters = ['habits', 'graph', 'trash', 'page'].includes(currentView);
+      if (filterBtn) filterBtn.classList.toggle('hidden', hideFilters);
+      if (searchBtn) searchBtn.classList.toggle('hidden', hideFilters);
+      if (bottomNav) bottomNav.classList.toggle('hidden', currentView === 'page');
 
-      // Ocultar barra flotante inferior dentro de Hojas para no tapar el texto
-      if (bottomNav) {
-        bottomNav.classList.toggle('hidden', currentView === 'page');
-      }
-
-      // En vista Hoja, fijar cabecera + barra de formato y dejar scroll independiente solo al contenido
-      const mainContainer = document.getElementById('mainScrollContainer');
-      const mainBodyEl = document.getElementById('mainBody');
-      if (mainContainer && mainBodyEl) {
-        if (currentView === 'page') {
-          mainContainer.classList.remove('overflow-y-auto', 'pb-28');
-          mainContainer.classList.add('overflow-hidden');
-          mainBodyEl.classList.add('min-h-0', 'flex', 'flex-col', 'overflow-hidden');
-        } else {
-          mainContainer.classList.add('overflow-y-auto', 'pb-28');
-          mainContainer.classList.remove('overflow-hidden');
-          mainBodyEl.classList.remove('min-h-0', 'flex', 'flex-col', 'overflow-hidden');
-        }
+      // En la vista de Hoja, el scroll ocurre únicamente dentro del contenedor de bloques
+      if (currentView === 'page') {
+        mainContainer.classList.remove('overflow-y-auto');
+        mainContainer.classList.add('overflow-hidden');
+        mainBody.className = 'flex-1 min-h-0 px-4 sm:px-8 pt-1 pb-0 max-w-6xl w-full mx-auto flex flex-col overflow-hidden';
+      } else {
+        mainContainer.classList.add('overflow-y-auto');
+        mainContainer.classList.remove('overflow-hidden');
+        mainBody.className = 'flex-1 min-h-0 px-4 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto';
       }
 
       if (currentView === 'scale') {
@@ -1536,7 +1482,7 @@
       const showExtra = composerOptionsOpen || Boolean(composerPendingImage);
       const isPageMode = composerPagePromptMode;
       const isEventMode = !isPageMode && composerBulletType === 'event';
-      const prefilledEventDate = composerEventDate || defaultDate || currentDate || toIsoDate(new Date());
+      const effectiveEventDate = composerEventDate || defaultDate || toIsoDate(new Date());
 
       return `
         <div class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
@@ -1545,14 +1491,14 @@
 
           <div class="flex items-start gap-2.5">
             <button type="button" onclick="cycleComposerBulletType()" title="${isPageMode ? 'Cancelar nueva hoja' : 'Cambiar tipo (• Tarea, — Nota, ○ Evento)'}"
-              class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : (isEventMode ? 'bg-sky-500/20 text-sky-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200')} text-sm font-bold flex items-center justify-center shrink-0">
+              class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : (isEventMode ? 'bg-indigo-500/20 text-indigo-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200')} text-sm font-bold flex items-center justify-center shrink-0">
               ${isPageMode ? '📄' : (composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•')}
             </button>
             <textarea id="quickComposerInput" rows="1"
               oninput="autoResizeTextarea(this); handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
               onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               onpaste="handleComposerPaste(event, '${defaultDate || ''}', '${defaultColId || ''}')"
-              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : (isEventMode ? 'Título del evento (ej. Reunión semanal)...' : 'Escribe aquí, usa /comando, @colección o pega imagen...')}"
+              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : (isEventMode ? 'Título del evento...' : 'Escribe aquí, usa /comando, @colección o pega imagen...')}"
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none resize-none leading-relaxed py-1 overflow-y-auto"></textarea>
             <div class="flex items-center gap-1 shrink-0 pt-0.5">
               <button type="button" onclick="triggerImageUpload('composer', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center">
@@ -1568,33 +1514,28 @@
           </div>
 
           ${isEventMode ? `
-            <div class="bg-[#131313] rounded-2xl p-3 space-y-2.5 text-xs border border-neutral-800/80">
-              <div class="flex items-center justify-between">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">Detalles del evento</span>
-                <button type="button" onclick="composerBulletType='task'; composerEventDate=''; composerEventTime=''; composerEventDesc=''; renderMainBody();" class="text-neutral-500 hover:text-neutral-300 text-[11px]">Cambiar a tarea</button>
-              </div>
+            <div class="bg-[#141414] rounded-2xl p-3 space-y-2.5 text-xs border border-neutral-800/80">
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label class="text-[11px] text-neutral-500 block mb-1">Fecha</label>
-                  <input id="composerEventDate" type="date" value="${prefilledEventDate}" oninput="composerEventDate = this.value"
-                    class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 focus:outline-none">
+                  <input id="composerEventDateInput" type="date" value="${effectiveEventDate}" onchange="composerEventDate = this.value"
+                    class="w-full bg-[#1f1f1f] rounded-xl px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none">
                 </div>
                 <div>
                   <label class="text-[11px] text-neutral-500 block mb-1">Hora (opcional)</label>
-                  <input id="composerEventTime" type="time" value="${composerEventTime}" oninput="composerEventTime = this.value"
-                    class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 focus:outline-none">
+                  <input id="composerEventTimeInput" type="time" value="${escapeHtml(composerEventTime)}" onchange="composerEventTime = this.value"
+                    class="w-full bg-[#1f1f1f] rounded-xl px-2.5 py-1.5 text-xs text-neutral-200 focus:outline-none">
                 </div>
               </div>
               <div>
                 <label class="text-[11px] text-neutral-500 block mb-1">Descripción o enlace de reunión virtual</label>
-                <input id="composerEventDesc" type="text" value="${escapeHtml(composerEventDesc)}" oninput="composerEventDesc = this.value"
-                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}'); }"
-                  placeholder="https://meet.google.com/... o notas del evento"
-                  class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none">
+                <textarea id="composerEventDescInput" rows="2" oninput="composerEventDesc = this.value"
+                  placeholder="Enlace de Meet, Zoom, Teams o notas del evento..."
+                  class="w-full bg-[#1f1f1f] rounded-xl px-2.5 py-1.5 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(composerEventDesc)}</textarea>
               </div>
-              <div class="flex justify-end">
-                <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')"
-                  class="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold text-xs transition">Guardar evento</button>
+              <div class="flex items-center justify-end gap-2">
+                <button type="button" onclick="composerBulletType='task'; composerEventTime=''; composerEventDesc=''; renderMainBody();" class="px-3 py-1 rounded-xl text-neutral-400 hover:text-white">Cancelar</button>
+                <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Guardar evento</button>
               </div>
             </div>
           ` : ''}
@@ -1605,7 +1546,8 @@
               <button onclick="composerPendingImage=null; renderMainBody();" class="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/80 text-white text-xs">✕</button>
             </div>
           ` : ''}
-          ${showExtra ? `
+
+          ${showExtra && !isEventMode ? `
             <div class="flex items-center justify-between gap-2 text-[11px] text-neutral-500 pt-1">
               <div class="flex items-center gap-2 flex-wrap">
                 <button type="button" onclick="startComposerPageNaming('${defaultDate || ''}', '${defaultColId || ''}')" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-neutral-300 transition">+ Nueva hoja</button>
@@ -1635,11 +1577,7 @@
       renderMainBody();
       setTimeout(() => {
         const inp = document.getElementById('quickComposerInput');
-        if (inp) {
-          inp.value = initialTitle || '';
-          autoResizeTextarea(inp);
-          inp.focus();
-        }
+        if (inp) { inp.value = initialTitle || ''; autoResizeTextarea(inp); inp.focus(); }
       }, 10);
     }
 
@@ -1743,7 +1681,7 @@
           triggerImageUpload('composer');
         } else {
           composerBulletType = item.action;
-          if (item.action === 'event' && !composerEventDate) {
+          if (item.action === 'event') {
             composerEventDate = item.defaultDate || currentDate || toIsoDate(new Date());
           }
         }
@@ -1800,19 +1738,14 @@
         const matched = SLASH_COMMANDS.find(c => c.aliases.includes(cmdWord));
         if (matched) {
           if (matched.action === 'page') {
-            if (rest) {
-              createNewPageEntry(defaultDate, defaultColId, rest, true);
-            } else {
-              startComposerPageNaming(defaultDate, defaultColId, '');
-            }
+            if (rest) createNewPageEntry(defaultDate, defaultColId, rest, true);
+            else startComposerPageNaming(defaultDate, defaultColId, '');
             return;
           }
           if (matched.action === 'urgent') composerUrgent = true;
           else if (['task', 'note', 'event'].includes(matched.action)) {
             composerBulletType = matched.action;
-            if (matched.action === 'event' && !composerEventDate) {
-              composerEventDate = defaultDate || currentDate || toIsoDate(new Date());
-            }
+            if (matched.action === 'event') composerEventDate = defaultDate || currentDate || toIsoDate(new Date());
           }
           text = rest;
           if (!text && !composerPendingImage) {
@@ -1834,11 +1767,11 @@
       }
 
       const isEvent = composerBulletType === 'event';
-      const evDateEl = document.getElementById('composerEventDate');
-      const evTimeEl = document.getElementById('composerEventTime');
-      const evDescEl = document.getElementById('composerEventDesc');
-      const resolvedDate = isEvent
-        ? ((evDateEl ? evDateEl.value : composerEventDate) || defaultDate || currentDate || null)
+      const evDateEl = document.getElementById('composerEventDateInput');
+      const evTimeEl = document.getElementById('composerEventTimeInput');
+      const evDescEl = document.getElementById('composerEventDescInput');
+      const finalDate = isEvent
+        ? ((evDateEl ? evDateEl.value : composerEventDate) || defaultDate || toIsoDate(new Date()))
         : (defaultDate || null);
 
       state.entries.push({
@@ -1846,7 +1779,7 @@
         type: composerBulletType,
         status: 'open',
         text: text || '',
-        date: resolvedDate,
+        date: finalDate,
         eventTime: isEvent ? ((evTimeEl ? evTimeEl.value : composerEventTime) || '') : '',
         eventDesc: isEvent ? ((evDescEl ? evDescEl.value : composerEventDesc) || '').trim() : '',
         collectionId: resolvedColId,
@@ -1860,17 +1793,14 @@
       composerUrgent = false;
       composerPendingImage = null;
       if (isEvent) {
+        composerBulletType = 'task';
         composerEventDate = '';
         composerEventTime = '';
         composerEventDesc = '';
-        composerBulletType = 'task';
       }
       saveState();
       renderAll();
-      setTimeout(() => {
-        const nextInput = document.getElementById('quickComposerInput');
-        if (nextInput) nextInput.focus();
-      }, 10);
+      setTimeout(() => { document.getElementById('quickComposerInput')?.focus(); }, 10);
     }
 
     function insertImageEntryDirectly(dataUrl, defaultDate = null, defaultColId = null) {
@@ -1944,7 +1874,6 @@
       const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
       const children = getActiveEntries().filter(ch => ch.parentId === e.id);
       const isDone = e.status === 'done';
-      const isEvent = e.type === 'event';
       const showMeta = filterPanelOpen || Boolean(searchQuery) || filterCollectionId !== 'all' || filterDatePreset !== 'all' || Boolean(filterExactDate);
       const dateLabel = e.date ? (() => {
         const d = parseIsoDate(e.date);
@@ -1963,28 +1892,24 @@
           style="margin-left:${depth * 18}px">
           <div class="flex items-start gap-2">
             <span title="Arrastrar para reordenar o anidar" class="opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
-            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (isEvent ? 'text-sky-400' : 'text-neutral-300')} hover:bg-neutral-800">
+            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : 'text-neutral-300')} hover:bg-neutral-800">
               ${getBulletSymbol(e)}
             </button>
             <div class="flex-1 min-w-0">
-              <div class="flex items-start gap-2 flex-wrap">
-                ${isEvent && e.eventTime ? `
+              <div class="flex items-center gap-2 flex-wrap">
+                ${e.type === 'event' && e.eventTime ? `
                   <button type="button" onclick="openEditEventModal('${e.id}')" title="Editar evento"
-                    class="px-2 py-0.5 mt-0.5 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 text-[11px] font-semibold shrink-0 transition">
-                    ${escapeHtml(e.eventTime)}
-                  </button>
+                    class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 shrink-0">${escapeHtml(e.eventTime)}</button>
                 ` : ''}
-                <div class="flex-1 min-w-0">
-                  ${e.type === 'page'
-                    ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
-                    : (cleanText || !e.image
-                        ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
-                        : '')
-                  }
-                </div>
+                ${e.type === 'page'
+                  ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
+                  : (cleanText || !e.image
+                      ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="flex-1 min-w-[120px] text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                      : '')
+                }
               </div>
-              ${isEvent && e.eventDesc ? `
-                <div class="mt-1 text-xs text-neutral-400 whitespace-pre-wrap break-words leading-relaxed">${linkifyText(e.eventDesc)}</div>
+              ${e.type === 'event' && e.eventDesc ? `
+                <div class="mt-1 text-xs text-neutral-400 whitespace-pre-wrap break-words">${linkifyText(e.eventDesc)}</div>
               ` : ''}
               ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 rounded-xl cursor-zoom-in">` : ''}
               ${(showMeta && (cols.length || dateLabel)) || e.urgent ? `
@@ -1996,7 +1921,7 @@
               ` : ''}
             </div>
             <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
-              ${isEvent ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-sky-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
+              ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
               <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
@@ -2007,6 +1932,48 @@
           ${children.map(ch => renderEntryRow(ch, depth + 1)).join('')}
         </div>
       `;
+    }
+
+    function openEditEventModal(entryId) {
+      const e = state.entries.find(x => x.id === entryId);
+      if (!e) return;
+      editingEventId = entryId;
+      document.getElementById('editEventTitleInput').value = e.text || '';
+      document.getElementById('editEventDateInput').value = e.date || '';
+      document.getElementById('editEventTimeInput').value = e.eventTime || '';
+      document.getElementById('editEventDescInput').value = e.eventDesc || '';
+      const sel = document.getElementById('editEventColSelect');
+      const curCol = getEntryCollectionIds(e)[0] || '';
+      sel.innerHTML = '<option value="">Sin colección</option>' +
+        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+      const modal = document.getElementById('editEventModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditEventModal() {
+      editingEventId = null;
+      const modal = document.getElementById('editEventModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveEditEventModal() {
+      if (!editingEventId) return;
+      const e = state.entries.find(x => x.id === editingEventId);
+      if (e) {
+        e.text = document.getElementById('editEventTitleInput').value.trim();
+        e.date = document.getElementById('editEventDateInput').value || null;
+        e.eventTime = document.getElementById('editEventTimeInput').value || '';
+        e.eventDesc = document.getElementById('editEventDescInput').value.trim();
+        const colId = document.getElementById('editEventColSelect').value || null;
+        e.collectionId = colId;
+        e.collectionIds = colId ? [colId] : [];
+        saveState();
+        renderAll();
+        showToast('Evento actualizado');
+      }
+      closeEditEventModal();
     }
 
     function openEntryAssignModal(entryId) {
@@ -2046,50 +2013,8 @@
       closeEntryAssignModal();
     }
 
-    function openEditEventModal(entryId) {
-      const e = state.entries.find(x => x.id === entryId);
-      if (!e) return;
-      editingEventId = entryId;
-      document.getElementById('editEventTitleInput').value = e.text || '';
-      document.getElementById('editEventDateInput').value = e.date || '';
-      document.getElementById('editEventTimeInput').value = e.eventTime || '';
-      document.getElementById('editEventDescInput').value = e.eventDesc || '';
-      const sel = document.getElementById('editEventColSelect');
-      const curCol = getEntryCollectionIds(e)[0] || '';
-      sel.innerHTML = '<option value="">Sin colección</option>' +
-        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
-      const modal = document.getElementById('editEventModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeEditEventModal() {
-      editingEventId = null;
-      const modal = document.getElementById('editEventModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function saveEditEventModal() {
-      if (!editingEventId) return;
-      const e = state.entries.find(x => x.id === editingEventId);
-      if (e) {
-        e.text = document.getElementById('editEventTitleInput').value.trim() || 'Evento sin título';
-        e.date = document.getElementById('editEventDateInput').value || null;
-        e.eventTime = document.getElementById('editEventTimeInput').value || '';
-        e.eventDesc = document.getElementById('editEventDescInput').value.trim();
-        const colId = document.getElementById('editEventColSelect').value || null;
-        e.collectionId = colId;
-        e.collectionIds = colId ? [colId] : [];
-        saveState();
-        renderAll();
-        showToast('Evento actualizado');
-      }
-      closeEditEventModal();
-    }
-
     /* ==========================================================================
-       EDITOR COMPLETO DENTRO DE UNA HOJA (NOTION / ANYTYPE STYLE)
+       EDITOR COMPLETO DE HOJA (TIPO NOTION / ANYTYPE)
        ========================================================================== */
     const PAGE_SLASH_COMMANDS = [
       { kind: 'btype', type: 'paragraph', headingLevel: null, icon: 'T', label: 'Texto / Párrafo', aliases: ['texto', 'parrafo', 'p', 'normal'] },
@@ -2102,92 +2027,121 @@
       { kind: 'btype', type: 'heading', headingLevel: 4, icon: 'H4', label: 'Título 4 (H4)', aliases: ['h4', 'titulo4'] },
       { kind: 'btype', type: 'heading', headingLevel: 5, icon: 'H5', label: 'Título 5 (H5)', aliases: ['h5', 'titulo5'] },
       { kind: 'btype', type: 'heading', headingLevel: 6, icon: 'H6', label: 'Título 6 (H6)', aliases: ['h6', 'titulo6'] },
+      { kind: 'image', icon: '🖼', label: 'Imagen (subir archivo)', aliases: ['imagen', 'img', 'foto', 'image'] },
       { kind: 'table', icon: '▦', label: 'Tabla editable', aliases: ['tabla', 'table'] },
       { kind: 'divider', icon: '―', label: 'Separador horizontal', aliases: ['separador', 'linea', 'hr', 'divisor'] }
     ];
 
-    function createDefaultTableData(rowsCount = 3, colsCount = 3) {
-      const rows = [];
-      for (let r = 0; r < rowsCount; r++) {
-        const row = [];
-        for (let c = 0; c < colsCount; c++) {
-          row.push({ text: '', colspan: 1, rowspan: 1, hidden: false });
-        }
-        rows.push(row);
-      }
-      return { rows };
+    function normalizeBlockType(blk) {
+      if (blk.type === 'heading' || blk.blockStyle === 'heading') return 'heading';
+      if (blk.type === 'task' || blk.type === 'checkbox') return 'checkbox';
+      if (blk.type === 'bullet' || blk.type === 'numbered' || blk.type === 'table' || blk.type === 'divider' || blk.type === 'image') return blk.type;
+      return 'paragraph';
     }
 
     function ensurePageBlocksMigrated(pg) {
       let blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
       if (!blocks.length && pg.content) {
-        const lines = String(pg.content).split('\n');
-        lines.forEach(line => {
+        String(pg.content).split('\n').forEach(line => {
           state.entries.push({
-            id: uid('blk'),
-            type: 'paragraph',
-            status: 'open',
-            text: line,
-            html: escapeHtml(line),
-            date: null,
-            collectionId: null,
-            collectionIds: [],
-            urgent: false,
-            parentId: pg.id,
-            createdAt: Date.now()
+            id: uid('blk'), type: 'paragraph', status: 'open', text: line, html: escapeHtml(line),
+            date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pg.id, createdAt: Date.now()
           });
         });
         pg.content = '';
         saveState();
         blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
       }
-      // Garantizar siempre al menos una línea limpia lista para escribir
       if (!blocks.length) {
-        const firstBlk = {
-          id: uid('blk'),
-          type: 'paragraph',
-          status: 'open',
-          text: '',
-          html: '',
-          date: null,
-          collectionId: null,
-          collectionIds: [],
-          urgent: false,
-          parentId: pg.id,
-          createdAt: Date.now()
-        };
-        state.entries.push(firstBlk);
-        scheduleLocalSave();
-        blocks = [firstBlk];
+        state.entries.push({
+          id: uid('blk'), type: 'paragraph', status: 'open', text: '', html: '',
+          date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pg.id, createdAt: Date.now()
+        });
+        saveState();
+        blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
       }
       return blocks;
     }
 
-    function normalizeBlockType(blk) {
-      if (blk.type === 'heading' || blk.blockStyle === 'heading') return 'heading';
-      if (blk.type === 'task' || blk.type === 'checkbox') return 'checkbox';
-      if (blk.type === 'bullet' || blk.type === 'numbered' || blk.type === 'table' || blk.type === 'divider') return blk.type;
-      return 'paragraph';
+    function hasActiveTextSelection() {
+      const sel = window.getSelection();
+      return Boolean(sel && !sel.isCollapsed && sel.toString().length > 0);
     }
 
-    function keepElementComfortablyVisible(el) {
-      if (!el) return;
+    function applyPageFormat(cmd, value = null) {
       try {
-        const container = document.getElementById('pageBlocksScrollContainer') || document.getElementById('mainScrollContainer');
-        if (!container) return;
-        const cRect = container.getBoundingClientRect();
-        const eRect = el.getBoundingClientRect();
-        const topMargin = 48;
-        const bottomMargin = Math.max(120, cRect.height * 0.25);
-
-        if (eRect.bottom > cRect.bottom - bottomMargin) {
-          const delta = eRect.bottom - (cRect.bottom - bottomMargin);
-          container.scrollBy({ top: delta, behavior: 'smooth' });
-        } else if (eRect.top < cRect.top + topMargin) {
-          const delta = eRect.top - (cRect.top + topMargin);
-          container.scrollBy({ top: delta, behavior: 'smooth' });
+        document.execCommand(cmd, false, value);
+        const ae = document.activeElement;
+        if (ae && ae.dataset && ae.dataset.blockId) {
+          syncPageBlockContent(ae.dataset.blockId, ae);
+        } else if (ae && ae.dataset && ae.dataset.tableBlockId) {
+          syncTableCellFromEl(ae);
         }
       } catch (e) {}
+    }
+
+    function openPositionedColorPicker(anchorEl, initialColor) {
+      const picker = document.getElementById('paletteColorPicker');
+      if (!picker) return;
+      picker.value = initialColor || '#ffffff';
+      if (anchorEl && anchorEl.getBoundingClientRect) {
+        const rect = anchorEl.getBoundingClientRect();
+        picker.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 40))}px`;
+        picker.style.top = `${Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - 40))}px`;
+      }
+      picker.click();
+    }
+
+    function handlePaletteSwatchClick(mode, index, btnEl) {
+      const color = colorPalettes[mode][index];
+      if (hasActiveTextSelection()) {
+        applyPageFormat(mode === 'text' ? 'foreColor' : 'hiliteColor', color);
+        return;
+      }
+      activeColorPickerCtx = { mode, index, hasSelection: false, savedRange: null };
+      openPositionedColorPicker(btnEl, color);
+    }
+
+    function handlePalettePlusClick(mode, btnEl) {
+      const sel = window.getSelection();
+      const hasSel = Boolean(sel && !sel.isCollapsed && sel.rangeCount > 0);
+      const savedRange = hasSel ? sel.getRangeAt(0).cloneRange() : null;
+      activeColorPickerCtx = { mode, index: -1, hasSelection: hasSel, savedRange };
+      openPositionedColorPicker(btnEl, mode === 'text' ? '#38bdf8' : '#78350f');
+    }
+
+    function restoreSavedRange(range) {
+      if (!range) return;
+      const sel = window.getSelection();
+      if (!sel) return;
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    function handlePalettePickerInput(val) {
+      if (!val) return;
+      if (activeColorPickerCtx.hasSelection && activeColorPickerCtx.savedRange) {
+        restoreSavedRange(activeColorPickerCtx.savedRange);
+        applyPageFormat(activeColorPickerCtx.mode === 'text' ? 'foreColor' : 'hiliteColor', val);
+      }
+    }
+
+    function handlePalettePickerChange(val) {
+      if (!val) return;
+      if (activeColorPickerCtx.hasSelection && activeColorPickerCtx.savedRange) {
+        restoreSavedRange(activeColorPickerCtx.savedRange);
+        applyPageFormat(activeColorPickerCtx.mode === 'text' ? 'foreColor' : 'hiliteColor', val);
+        return;
+      }
+      const arr = colorPalettes[activeColorPickerCtx.mode];
+      if (activeColorPickerCtx.index >= 0 && activeColorPickerCtx.index < arr.length) {
+        arr[activeColorPickerCtx.index] = val;
+      } else {
+        arr[arr.length - 1] = val;
+      }
+      savePalettes();
+      renderMainBody();
+      showToast('Color guardado en tu paleta');
     }
 
     function renderPageEditorView(pg) {
@@ -2195,44 +2149,34 @@
       const colIds = getEntryCollectionIds(pg);
       const curColId = colIds[0] || '';
 
-      // Calcular visibilidad por títulos colapsables (H1-H6) y numeración
-      let collapsedHeadingLevel = null;
+      // Calcular visibilidad de bloques según títulos colapsados (H1–H6)
+      let collapsedUnderLevel = null;
       let numberedCounter = 0;
-      const renderedBlocksHtml = [];
+      const renderedBlocks = [];
 
       for (const blk of blocks) {
         const bType = normalizeBlockType(blk);
         const hLevel = bType === 'heading' ? (Number(blk.headingLevel) || 2) : null;
 
-        if (collapsedHeadingLevel !== null) {
-          if (bType === 'heading' && hLevel <= collapsedHeadingLevel) {
-            collapsedHeadingLevel = null;
-          } else {
-            continue;
-          }
+        if (bType === 'heading' && collapsedUnderLevel !== null && hLevel <= collapsedUnderLevel) {
+          collapsedUnderLevel = null;
         }
+        if (collapsedUnderLevel !== null) continue;
 
-        if (bType === 'numbered') {
-          numberedCounter++;
-        } else {
-          numberedCounter = 0;
-        }
+        if (bType === 'numbered') numberedCounter++;
+        else numberedCounter = 0;
 
-        renderedBlocksHtml.push(renderPageBlockRow(pg.id, blk, numberedCounter));
+        renderedBlocks.push(renderPageBlockRow(pg.id, blk, numberedCounter));
 
         if (bType === 'heading' && blk.collapsed) {
-          collapsedHeadingLevel = hLevel;
+          collapsedUnderLevel = hLevel;
         }
       }
 
-      const quickTextColors = customPalettes.text;
-      const quickHighlightColors = customPalettes.highlight;
-
       return `
         <div class="max-w-3xl w-full mx-auto flex flex-col flex-1 min-h-0">
-          <!-- Sector superior fijo de la hoja (siempre visible al hacer scroll) -->
-          <div class="shrink-0 space-y-3 pb-3 bg-[#111111]">
-            <!-- Barra superior de la hoja: Volver + Propiedades -->
+          <!-- Encabezado fijo de la Hoja: Volver + Propiedades + Título + Descripción + Barra de formato -->
+          <div class="shrink-0 space-y-3 pb-3 border-b border-neutral-800/70">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button type="button" onclick="goBackFromPage()"
                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition">
@@ -2252,72 +2196,69 @@
               </div>
             </div>
 
-            <!-- Título y descripción opcional -->
-            <div class="space-y-1">
+            <div>
               <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
                 placeholder="Título de la hoja..."
                 class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
               <input type="text" value="${escapeHtml(pg.description || '')}" oninput="updatePageField('${pg.id}', 'description', this.value)"
                 placeholder="Añade una descripción breve (opcional)..."
-                class="w-full bg-transparent text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none">
+                class="w-full bg-transparent text-xs text-neutral-400 placeholder-neutral-600 focus:outline-none mt-1">
             </div>
 
-            <!-- Barra de formato enriquecido fija -->
-            <div class="bg-[#181818] border border-neutral-800/80 rounded-2xl px-2.5 py-2 flex flex-wrap items-center gap-1.5 shadow-lg">
-              <button type="button" onmousedown="event.preventDefault(); execPageFormat('bold')" title="Negrita (Ctrl+B)"
-                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs font-bold text-neutral-200 flex items-center justify-center">B</button>
-              <button type="button" onmousedown="event.preventDefault(); execPageFormat('italic')" title="Cursiva (Ctrl+I)"
-                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs italic text-neutral-200 flex items-center justify-center">I</button>
-              <button type="button" onmousedown="event.preventDefault(); execPageFormat('underline')" title="Subrayado (Ctrl+U)"
-                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs underline text-neutral-200 flex items-center justify-center">U</button>
-              <button type="button" onmousedown="event.preventDefault(); execPageFormat('strikeThrough')" title="Tachado"
-                class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs line-through text-neutral-200 flex items-center justify-center">S</button>
+            <!-- Barra de formato enriquecido (una sola línea limpia) -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-[#161616] rounded-2xl px-2.5 py-2 border border-neutral-800/70">
+              <button type="button" onmousedown="event.preventDefault(); applyPageFormat('bold')" title="Negrita (Ctrl+B)" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-xs font-bold text-neutral-200">B</button>
+              <button type="button" onmousedown="event.preventDefault(); applyPageFormat('italic')" title="Cursiva (Ctrl+I)" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-xs italic text-neutral-200">I</button>
+              <button type="button" onmousedown="event.preventDefault(); applyPageFormat('underline')" title="Subrayado (Ctrl+U)" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-xs underline text-neutral-200">U</button>
+              <button type="button" onmousedown="event.preventDefault(); applyPageFormat('strikeThrough')" title="Tachado" class="w-7 h-7 rounded-lg hover:bg-neutral-800 text-xs line-through text-neutral-200">S</button>
 
-              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+              <span class="w-px h-4 bg-neutral-800 mx-0.5"></span>
 
-              <!-- Colores rápidos de texto + selector libre -->
-              <div class="flex items-center gap-1" title="Color de texto">
-                ${quickTextColors.map((col, idx) => `
-                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('text', ${idx}, this)"
+              <!-- 7 colores de texto + botón + -->
+              <div class="flex items-center gap-1" title="Color de texto (sin selección: cambia el color de tu paleta)">
+                ${colorPalettes.text.map((c, i) => `
+                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('text', ${i}, this)"
                     title="Con texto seleccionado: aplicar · Sin selección: cambiar este color"
-                    class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+                    class="w-4 h-4 rounded-full border border-neutral-600/80 hover:scale-110 transition" style="background:${c}"></button>
                 `).join('')}
-                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text', this)"
-                  title="Elegir color personalizado de texto"
-                  class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text', this)" title="Elegir otro color de texto"
+                  class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] text-neutral-300 flex items-center justify-center">+</button>
               </div>
 
-              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+              <span class="w-px h-4 bg-neutral-800 mx-0.5"></span>
 
-              <!-- Resaltador con 7 colores predefinidos + quitar + selector libre -->
-              <div class="flex items-center gap-1" title="Color de resaltado">
-                <span class="text-[11px] text-neutral-500 mr-0.5 select-none">Resaltar:</span>
-                ${quickHighlightColors.map((col, idx) => `
-                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('highlight', ${idx}, this)"
+              <!-- 7 colores de resaltador + quitar + botón + -->
+              <div class="flex items-center gap-1" title="Resaltador (sin selección: cambia el color de tu paleta)">
+                <span class="text-[10px] text-neutral-500 mr-0.5">Resaltar:</span>
+                ${colorPalettes.hilite.map((c, i) => `
+                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('hilite', ${i}, this)"
                     title="Con texto seleccionado: resaltar · Sin selección: cambiar este color"
-                    class="w-4 h-4 rounded-md border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+                    class="w-4 h-4 rounded-md border border-neutral-600/80 hover:scale-110 transition" style="background:${c}"></button>
                 `).join('')}
-                <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
-                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
-                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('highlight', this)"
-                  title="Elegir color personalizado de resaltado"
-                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
+                <button type="button" onmousedown="event.preventDefault(); applyPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center">✕</button>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('hilite', this)" title="Elegir otro color de resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] text-neutral-300 flex items-center justify-center">+</button>
               </div>
 
-              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+              <span class="w-px h-4 bg-neutral-800 mx-0.5"></span>
 
               <button type="button" onmousedown="event.preventDefault(); addPageBlock('${pg.id}', 'table', '', null, false)" title="Insertar tabla editable"
                 class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
                 + Tabla
               </button>
+              <button type="button" onmousedown="event.preventDefault(); triggerImageUpload('page', '${pg.id}')" title="Insertar imagen desde archivo"
+                class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
+                + Imagen
+              </button>
             </div>
           </div>
 
-          <!-- Área independiente con scroll solo para el contenido de la hoja -->
-          <div id="pageBlocksScrollContainer" class="flex-1 min-h-0 overflow-y-auto pr-1 pb-[42vh]">
-            <div class="relative bg-[#151515] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[340px]">
-              <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
-              ${renderedBlocksHtml.join('')}
+          <!-- Lienzo con scroll independiente y espacio tipo máquina de escribir -->
+          <div id="pageBlocksScrollContainer" class="flex-1 min-h-0 overflow-y-auto pt-4 pb-[48vh] pr-1 relative">
+            <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
+            <div class="bg-[#161616] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[260px]">
+              ${renderedBlocks.join('')}
               <button type="button" onclick="addPageBlock('${pg.id}', 'paragraph', '', null, true)"
                 class="w-full text-left px-2 py-2.5 text-xs text-neutral-600 hover:text-neutral-400 transition">
                 + Escribe / para insertar bloque o haz clic aquí para añadir línea...
@@ -2328,12 +2269,12 @@
       `;
     }
 
-    function renderPageBlockRow(pageId, blk, numberIndex = 1) {
+    function renderPageBlockRow(pageId, blk, numberedIndex = 1) {
       const bType = normalizeBlockType(blk);
 
       if (bType === 'divider') {
         return `
-          <div class="group flex items-center gap-2 py-2.5 px-1">
+          <div class="group flex items-center gap-2 py-3 px-2">
             <hr class="flex-1 border-neutral-800">
             <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar separador"
               class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800 transition">✕</button>
@@ -2345,51 +2286,70 @@
         return renderPageTableBlock(pageId, blk);
       }
 
+      if (bType === 'image') {
+        const imgSrc = blk.image || '';
+        return `
+          <div class="group my-2.5 rounded-2xl bg-[#191919] border border-neutral-800/80 p-2.5 space-y-2">
+            <div class="relative inline-block max-w-full">
+              <img src="${escapeHtml(imgSrc)}" alt="Imagen en hoja"
+                onclick="openImageLightbox(this.src)"
+                onerror="this.alt='No se pudo cargar la imagen'; this.classList.add('p-4','text-xs','text-red-400','bg-[#141414]');"
+                class="max-h-[460px] max-w-full rounded-xl cursor-zoom-in block">
+              <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar imagen"
+                class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 w-7 h-7 rounded-full bg-black/80 hover:bg-red-500/80 text-white text-xs flex items-center justify-center transition">✕</button>
+            </div>
+            <input type="text" value="${escapeHtml(blk.text || '')}"
+              oninput="updatePageImageCaption('${blk.id}', this.value)"
+              placeholder="Pie de foto (opcional)..."
+              class="w-full bg-transparent text-xs text-neutral-400 placeholder-neutral-600 focus:outline-none px-1">
+          </div>
+        `;
+      }
+
       const isDone = blk.status === 'done';
-      const hLevel = bType === 'heading' ? (Number(blk.headingLevel) || 2) : null;
-      const headingClasses = {
-        1: 'text-2xl font-bold text-white pt-2',
-        2: 'text-xl font-bold text-white pt-1.5',
-        3: 'text-lg font-semibold text-neutral-100 pt-1',
-        4: 'text-base font-semibold text-neutral-100 pt-0.5',
-        5: 'text-sm font-semibold text-neutral-200 uppercase tracking-wide pt-0.5',
-        6: 'text-xs font-semibold text-neutral-400 uppercase tracking-wider pt-0.5'
-      };
+      const htmlContent = (blk.html !== undefined && blk.html !== null) ? blk.html : escapeHtml(blk.text || '');
 
-      const contentClass = bType === 'heading'
-        ? (headingClasses[hLevel] || headingClasses[2])
-        : `text-sm leading-relaxed text-neutral-200 ${isDone && bType === 'checkbox' ? 'line-through text-neutral-500' : ''}`;
+      let prefixHtml = '';
+      let textClass = 'text-sm text-neutral-200 leading-relaxed';
+      let placeholder = 'Escribe aquí, usa / para comandos o @ para enlazar...';
 
-      const placeholder = bType === 'heading'
-        ? `Título ${hLevel}...`
-        : (bType === 'checkbox' ? 'Tarea...' : 'Escribe aquí, usa / para comandos o @ para enlazar...');
-
-      const innerHtmlValue = (blk.html !== undefined && blk.html !== null) ? blk.html : escapeHtml(blk.text || '');
-
-      let leftControl = '';
       if (bType === 'heading') {
-        leftControl = `
+        const lvl = Math.min(6, Math.max(1, Number(blk.headingLevel) || 2));
+        const hSizes = {
+          1: 'text-2xl font-bold text-white pt-3 pb-1',
+          2: 'text-xl font-bold text-white pt-2.5 pb-0.5',
+          3: 'text-lg font-semibold text-neutral-100 pt-2',
+          4: 'text-base font-semibold text-neutral-100 pt-1.5',
+          5: 'text-sm font-semibold text-neutral-200 pt-1',
+          6: 'text-xs font-semibold uppercase tracking-wider text-neutral-300 pt-1'
+        };
+        textClass = hSizes[lvl] || hSizes[2];
+        placeholder = `Título ${lvl}...`;
+        prefixHtml = `
           <button type="button" onclick="toggleHeadingCollapse('${blk.id}')" title="${blk.collapsed ? 'Desplegar sección' : 'Colapsar sección'}"
-            class="w-6 h-6 mt-1 rounded-lg flex items-center justify-center text-xs text-neutral-400 hover:text-white hover:bg-neutral-800 shrink-0 transition">
+            class="w-5 h-5 mt-2 rounded-md flex items-center justify-center text-xs text-neutral-500 hover:text-white hover:bg-neutral-800 shrink-0 transition">
             ${blk.collapsed ? '▸' : '▾'}
           </button>
         `;
       } else if (bType === 'checkbox') {
-        leftControl = `
-          <button type="button" onclick="togglePageCheckbox('${blk.id}')" title="Marcar completado"
-            class="w-5 h-5 mt-0.5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 border transition ${isDone ? 'bg-neutral-200 border-neutral-200 text-neutral-950' : 'border-neutral-600 text-transparent hover:border-neutral-400'}">
+        placeholder = 'Tarea...';
+        prefixHtml = `
+          <button type="button" onclick="togglePageCheckbox('${blk.id}')" title="Marcar casilla"
+            class="w-4 h-4 mt-1 rounded border flex items-center justify-center text-[10px] shrink-0 transition ${isDone ? 'bg-neutral-100 border-neutral-100 text-neutral-950 font-bold' : 'border-neutral-600 hover:border-neutral-400 text-transparent'}">
             ✓
           </button>
         `;
       } else if (bType === 'bullet') {
-        leftControl = `<span class="w-5 mt-0.5 text-center text-sm font-bold text-neutral-400 select-none shrink-0">•</span>`;
+        placeholder = 'Elemento de lista...';
+        prefixHtml = `<span class="w-4 mt-0.5 text-center text-neutral-400 font-bold select-none shrink-0">•</span>`;
       } else if (bType === 'numbered') {
-        leftControl = `<span class="min-w-[20px] mt-0.5 text-right text-xs font-semibold text-neutral-400 select-none shrink-0">${numberIndex}.</span>`;
+        placeholder = 'Elemento numerado...';
+        prefixHtml = `<span class="min-w-[1.25rem] mt-0.5 text-right text-xs text-neutral-400 font-medium select-none shrink-0">${numberedIndex}.</span>`;
       }
 
       return `
-        <div class="group flex items-start gap-2 rounded-xl px-2 py-1 hover:bg-[#1b1b1b]/60 transition">
-          ${leftControl}
+        <div class="group flex items-start gap-2 rounded-xl px-2 py-1 hover:bg-[#1c1c1c]/80 transition">
+          ${prefixHtml}
           <div contenteditable="true"
             data-block-id="${blk.id}"
             data-placeholder="${placeholder}"
@@ -2397,365 +2357,182 @@
             onkeydown="handlePageBlockKeydown(event, '${pageId}', '${blk.id}')"
             onpaste="handlePageBlockPaste(event, '${pageId}', '${blk.id}')"
             onblur="syncPageBlockContent('${blk.id}', this)"
-            class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words ${contentClass}">${innerHtmlValue}</div>
-          <div class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition pt-0.5">
-            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar línea"
-              class="w-6 h-6 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800">✕</button>
-          </div>
+            class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words ${textClass} ${isDone ? 'line-through text-neutral-500' : ''}">${htmlContent}</div>
+          <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar bloque"
+            class="opacity-0 group-hover:opacity-100 w-6 h-6 mt-0.5 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800 shrink-0 transition">✕</button>
         </div>
       `;
+    }
+
+    function createDefaultTableData() {
+      const makeCell = () => ({ html: '', colspan: 1, rowspan: 1, hidden: false });
+      return [
+        [makeCell(), makeCell(), makeCell()],
+        [makeCell(), makeCell(), makeCell()]
+      ];
     }
 
     function renderPageTableBlock(pageId, blk) {
-      if (!blk.tableData || !Array.isArray(blk.tableData.rows)) {
-        blk.tableData = createDefaultTableData(3, 3);
+      if (!Array.isArray(blk.tableData) || !blk.tableData.length) {
+        blk.tableData = createDefaultTableData();
       }
-      const rows = blk.tableData.rows;
+      const rows = blk.tableData;
       return `
-        <div class="my-3 bg-[#1a1a1a] rounded-2xl p-3 space-y-2.5 border border-neutral-800/80">
+        <div class="my-3 bg-[#191919] border border-neutral-800/80 rounded-2xl p-3 space-y-2.5 overflow-x-auto">
           <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
             <div class="flex flex-wrap items-center gap-1">
-              <button type="button" onclick="addTableRow('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Fila</button>
-              <button type="button" onclick="removeTableRow('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">- Fila</button>
-              <button type="button" onclick="addTableCol('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Columna</button>
-              <button type="button" onclick="removeTableCol('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">- Columna</button>
-              <span class="w-px h-4 bg-neutral-800 mx-0.5"></span>
-              <button type="button" onclick="mergeTableCellRight('${blk.id}')" title="Combinar celda activa con la de la derecha" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-sky-300">Combinar →</button>
-              <button type="button" onclick="mergeTableCellDown('${blk.id}')" title="Combinar celda activa con la de abajo" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-sky-300">Combinar ↓</button>
-              <button type="button" onclick="splitTableCell('${blk.id}')" title="Dividir celda combinada" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">Dividir</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'addRow')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Fila</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'remRow')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-400">- Fila</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'addCol')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Columna</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'remCol')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-400">- Columna</button>
+              <span class="w-px h-3.5 bg-neutral-700 mx-0.5"></span>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'mergeRight')" title="Combinar celda activa con la derecha" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-200">Combinar →</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'mergeDown')" title="Combinar celda activa con la de abajo" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-200">Combinar ↓</button>
+              <button type="button" onclick="modifyPageTable('${blk.id}', 'splitCell')" title="Dividir celda combinada" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">Dividir</button>
             </div>
-            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar tabla" class="w-6 h-6 rounded-lg hover:bg-red-500/15 text-neutral-500 hover:text-red-400 flex items-center justify-center">✕</button>
+            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar tabla" class="w-6 h-6 rounded-lg text-neutral-500 hover:text-red-400 hover:bg-neutral-800">✕</button>
           </div>
-          <div class="overflow-x-auto">
-            <table class="page-table w-full border-collapse text-xs text-neutral-200 rounded-xl overflow-hidden">
-              <tbody>
-                ${rows.map((row, rIdx) => `
-                  <tr>
-                    ${row.map((cell, cIdx) => {
-                      if (cell.hidden) return '';
-                      const isActive = activeTableCell && activeTableCell.blockId === blk.id && activeTableCell.r === rIdx && activeTableCell.c === cIdx;
-                      return `
-                        <td contenteditable="true"
-                          colspan="${cell.colspan || 1}"
-                          rowspan="${cell.rowspan || 1}"
-                          onfocus="setActiveTableCell('${blk.id}', ${rIdx}, ${cIdx}, this)"
-                          oninput="updateTableCellText('${blk.id}', ${rIdx}, ${cIdx}, this.innerText)"
-                          onpaste="handleTableCellPaste(event)"
-                          class="${rIdx === 0 ? 'bg-[#202020] font-semibold text-white' : 'bg-[#151515]'} ${isActive ? 'active-cell' : ''}">${escapeHtml(cell.text || '')}</td>
-                      `;
-                    }).join('')}
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
+          <table class="page-table rounded-xl overflow-hidden">
+            <tbody>
+              ${rows.map((row, rIdx) => `
+                <tr>
+                  ${row.map((cell, cIdx) => {
+                    if (cell.hidden) return '';
+                    const isAct = activeTableCell.blockId === blk.id && activeTableCell.r === rIdx && activeTableCell.c === cIdx;
+                    return `<td contenteditable="true"
+                      colspan="${cell.colspan || 1}" rowspan="${cell.rowspan || 1}"
+                      data-table-block-id="${blk.id}" data-r="${rIdx}" data-c="${cIdx}"
+                      onfocus="setActiveTableCell('${blk.id}', ${rIdx}, ${cIdx}, this)"
+                      oninput="syncTableCellFromEl(this)"
+                      onpaste="handleTableCellPaste(event, this)"
+                      class="${isAct ? 'active-cell' : ''}">${cell.html || ''}</td>`;
+                  }).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
         </div>
       `;
     }
 
-    function setActiveTableCell(blockId, r, c, el) {
+    function setActiveTableCell(blockId, r, c, tdEl) {
       activeTableCell = { blockId, r, c };
-      document.querySelectorAll('.page-table td.active-cell').forEach(td => td.classList.remove('active-cell'));
-      if (el) el.classList.add('active-cell');
+      document.querySelectorAll('.page-table td.active-cell').forEach(el => el.classList.remove('active-cell'));
+      if (tdEl) tdEl.classList.add('active-cell');
     }
 
-    function updateTableCellText(blockId, r, c, val) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData || !blk.tableData.rows[r] || !blk.tableData.rows[r][c]) return;
-      blk.tableData.rows[r][c].text = val;
-      scheduleLocalSave();
-    }
-
-    function insertPlainTextFast(plain) {
-      const sel = window.getSelection();
-      if (!sel || !sel.rangeCount) {
-        document.execCommand('insertText', false, plain);
-        return;
+    function syncTableCellFromEl(tdEl) {
+      const blk = state.entries.find(x => x.id === tdEl.dataset.tableBlockId);
+      if (!blk || !blk.tableData) return;
+      const r = Number(tdEl.dataset.r);
+      const c = Number(tdEl.dataset.c);
+      if (blk.tableData[r] && blk.tableData[r][c]) {
+        blk.tableData[r][c].html = tdEl.innerHTML;
+        scheduleLocalSave();
       }
-      const range = sel.getRangeAt(0);
-      range.deleteContents();
-      const textNode = document.createTextNode(plain);
-      range.insertNode(textNode);
-      range.setStartAfter(textNode);
-      range.collapse(true);
-      sel.removeAllRanges();
-      sel.addRange(range);
     }
 
-    function handleTableCellPaste(event) {
+    function handleTableCellPaste(event, tdEl) {
       event.preventDefault();
-      const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
+      const plain = (event.clipboardData || window.clipboardData)?.getData('text/plain') || '';
       insertPlainTextFast(plain);
+      syncTableCellFromEl(tdEl);
     }
 
-    function addTableRow(blockId) {
+    function modifyPageTable(blockId, action) {
       const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData) return;
-      const colCount = blk.tableData.rows[0] ? blk.tableData.rows[0].length : 3;
-      const newRow = Array.from({ length: colCount }, () => ({ text: '', colspan: 1, rowspan: 1, hidden: false }));
-      blk.tableData.rows.push(newRow);
-      saveState();
-      renderMainBody();
-    }
+      if (!blk || !Array.isArray(blk.tableData)) return;
+      const rows = blk.tableData;
+      const makeCell = () => ({ html: '', colspan: 1, rowspan: 1, hidden: false });
 
-    function removeTableRow(blockId) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData || blk.tableData.rows.length <= 1) return;
-      const newLen = blk.tableData.rows.length - 1;
-      blk.tableData.rows.pop();
-      // Ajustar rowspans que excedan la nueva cantidad de filas
-      blk.tableData.rows.forEach((row, r) => {
-        row.forEach(cell => {
-          if ((cell.rowspan || 1) > newLen - r) cell.rowspan = Math.max(1, newLen - r);
-        });
-      });
-      saveState();
-      renderMainBody();
-    }
-
-    function addTableCol(blockId) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData) return;
-      blk.tableData.rows.forEach(row => {
-        row.push({ text: '', colspan: 1, rowspan: 1, hidden: false });
-      });
-      saveState();
-      renderMainBody();
-    }
-
-    function removeTableCol(blockId) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData || !blk.tableData.rows[0] || blk.tableData.rows[0].length <= 1) return;
-      const newCols = blk.tableData.rows[0].length - 1;
-      blk.tableData.rows.forEach(row => {
-        row.pop();
-        row.forEach((cell, c) => {
-          if ((cell.colspan || 1) > newCols - c) cell.colspan = Math.max(1, newCols - c);
-        });
-      });
-      saveState();
-      renderMainBody();
-    }
-
-    function mergeTableCellRight(blockId) {
-      if (!activeTableCell || activeTableCell.blockId !== blockId) {
-        showToast('Haz clic primero en la celda que deseas combinar');
-        return;
-      }
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData) return;
-      const rows = blk.tableData.rows;
-      const { r, c } = activeTableCell;
-      const cell = rows[r] && rows[r][c];
-      if (!cell || cell.hidden) return;
-      const cs = cell.colspan || 1;
-      const rs = cell.rowspan || 1;
-      const targetC = c + cs;
-      if (targetC >= rows[r].length) {
-        showToast('No hay celda a la derecha para combinar');
-        return;
-      }
-      const rightCell = rows[r][targetC];
-      if (!rightCell || rightCell.hidden || (rightCell.rowspan || 1) !== rs) {
-        showToast('Las celdas deben tener la misma altura para combinarse');
-        return;
-      }
-      const rightCs = rightCell.colspan || 1;
-      if (rightCell.text) cell.text = cell.text ? `${cell.text} ${rightCell.text}` : rightCell.text;
-      cell.colspan = cs + rightCs;
-      for (let rr = r; rr < r + rs; rr++) {
-        for (let cc = targetC; cc < targetC + rightCs; cc++) {
-          rows[rr][cc] = { text: '', colspan: 1, rowspan: 1, hidden: true };
-        }
-      }
-      saveState();
-      renderMainBody();
-    }
-
-    function mergeTableCellDown(blockId) {
-      if (!activeTableCell || activeTableCell.blockId !== blockId) {
-        showToast('Haz clic primero en la celda que deseas combinar');
-        return;
-      }
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData) return;
-      const rows = blk.tableData.rows;
-      const { r, c } = activeTableCell;
-      const cell = rows[r] && rows[r][c];
-      if (!cell || cell.hidden) return;
-      const cs = cell.colspan || 1;
-      const rs = cell.rowspan || 1;
-      const targetR = r + rs;
-      if (targetR >= rows.length) {
-        showToast('No hay celda debajo para combinar');
-        return;
-      }
-      const downCell = rows[targetR][c];
-      if (!downCell || downCell.hidden || (downCell.colspan || 1) !== cs) {
-        showToast('Las celdas deben tener el mismo ancho para combinarse');
-        return;
-      }
-      const downRs = downCell.rowspan || 1;
-      if (downCell.text) cell.text = cell.text ? `${cell.text}\n${downCell.text}` : downCell.text;
-      cell.rowspan = rs + downRs;
-      for (let rr = targetR; rr < targetR + downRs; rr++) {
-        for (let cc = c; cc < c + cs; cc++) {
-          rows[rr][cc] = { text: '', colspan: 1, rowspan: 1, hidden: true };
-        }
-      }
-      saveState();
-      renderMainBody();
-    }
-
-    function splitTableCell(blockId) {
-      if (!activeTableCell || activeTableCell.blockId !== blockId) {
-        showToast('Haz clic primero en la celda combinada que deseas dividir');
-        return;
-      }
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !blk.tableData) return;
-      const rows = blk.tableData.rows;
-      const { r, c } = activeTableCell;
-      const cell = rows[r] && rows[r][c];
-      if (!cell) return;
-      const cs = cell.colspan || 1;
-      const rs = cell.rowspan || 1;
-      if (cs <= 1 && rs <= 1) {
-        showToast('Esta celda no está combinada');
-        return;
-      }
-      const keepText = cell.text || '';
-      for (let rr = r; rr < r + rs && rr < rows.length; rr++) {
-        for (let cc = c; cc < c + cs && cc < rows[rr].length; cc++) {
-          rows[rr][cc] = { text: (rr === r && cc === c) ? keepText : '', colspan: 1, rowspan: 1, hidden: false };
-        }
-      }
-      saveState();
-      renderMainBody();
-    }
-
-    function isSelectionInsidePageEditor(sel) {
-      if (!sel || !sel.rangeCount) return false;
-      const node = sel.anchorNode;
-      if (!node) return false;
-      const el = node.nodeType === 1 ? node : node.parentElement;
-      return Boolean(el && el.closest('[data-block-id]'));
-    }
-
-    function hasActivePageTextSelection() {
-      const sel = window.getSelection();
-      return Boolean(sel && !sel.isCollapsed && sel.toString().length > 0 && isSelectionInsidePageEditor(sel));
-    }
-
-    function openNativeColorPicker(initialColor, onPick, onFinish = null, anchorEl = null) {
-      const picker = document.getElementById('paletteColorPicker');
-      if (!picker) return;
-      if (anchorEl && anchorEl.getBoundingClientRect) {
-        const rect = anchorEl.getBoundingClientRect();
-        picker.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 40))}px`;
-        picker.style.top = `${Math.max(12, Math.min(rect.bottom + 4, window.innerHeight - 40))}px`;
-      }
-      picker.value = /^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : '#f5f5f5';
-      picker.oninput = (e) => onPick(e.target.value);
-      picker.onchange = (e) => {
-        onPick(e.target.value);
-        if (onFinish) onFinish(e.target.value);
-      };
-      picker.click();
-    }
-
-    function applyColorWithSavedRange(cmd, color) {
-      if (savedEditorRange) {
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(savedEditorRange);
-        }
-      }
-      execPageFormat(cmd, color);
-    }
-
-    function handlePaletteSwatchClick(kind, idx, btnEl) {
-      const arr = kind === 'highlight' ? customPalettes.highlight : customPalettes.text;
-      const currentColor = arr[idx] || '#f5f5f5';
-      const cmd = kind === 'highlight' ? 'hiliteColor' : 'foreColor';
-
-      if (hasActivePageTextSelection()) {
-        if (kind === 'highlight') pageHighlightColor = currentColor;
-        execPageFormat(cmd, currentColor);
-        return;
-      }
-
-      // Sin texto seleccionado: permitir personalizar este color en la paleta
-      openNativeColorPicker(
-        currentColor,
-        (newColor) => {
-          arr[idx] = newColor;
-          if (btnEl) btnEl.style.backgroundColor = newColor;
-          if (kind === 'highlight') pageHighlightColor = newColor;
-          saveCustomPalettes();
-        },
-        () => showToast('Color guardado en tu paleta'),
-        btnEl
-      );
-    }
-
-    function handlePalettePlusClick(kind, btnEl = null) {
-      const cmd = kind === 'highlight' ? 'hiliteColor' : 'foreColor';
-      const arr = kind === 'highlight' ? customPalettes.highlight : customPalettes.text;
-      const hasSel = hasActivePageTextSelection();
-
-      if (hasSel) {
-        const sel = window.getSelection();
-        savedEditorRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-        openNativeColorPicker(
-          kind === 'highlight' ? pageHighlightColor : '#f5f5f5',
-          (newColor) => {
-            if (kind === 'highlight') pageHighlightColor = newColor;
-            applyColorWithSavedRange(cmd, newColor);
-          },
-          null,
-          btnEl
-        );
-      } else {
-        // Sin texto seleccionado: añadir o actualizar el último color de la paleta
-        openNativeColorPicker(
-          kind === 'highlight' ? pageHighlightColor : '#f5f5f5',
-          (newColor) => {
-            if (kind === 'highlight') pageHighlightColor = newColor;
-          },
-          (finalColor) => {
-            if (arr.length < 10) {
-              arr.push(finalColor);
-            } else {
-              arr[arr.length - 1] = finalColor;
+      if (action === 'addRow') {
+        const cols = rows[0] ? rows[0].length : 3;
+        rows.push(Array.from({ length: cols }, makeCell));
+      } else if (action === 'remRow') {
+        if (rows.length > 1) rows.pop();
+      } else if (action === 'addCol') {
+        rows.forEach(r => r.push(makeCell()));
+      } else if (action === 'remCol') {
+        if (rows[0] && rows[0].length > 1) {
+          rows.forEach(r => {
+            const removed = r.pop();
+            if (removed && removed.hidden) {
+              for (let c = r.length - 1; c >= 0; c--) {
+                if (c + (r[c].colspan || 1) > r.length) r[c].colspan = Math.max(1, r.length - c);
+              }
             }
-            saveCustomPalettes();
-            renderMainBody();
-            showToast('Color añadido a tu paleta');
-          },
-          btnEl
-        );
-      }
-    }
-
-    function execPageFormat(cmd, value = null) {
-      try {
-        document.execCommand(cmd, false, value);
-        const sel = window.getSelection();
-        if (sel && sel.anchorNode) {
-          const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode.closest('[data-block-id]') : sel.anchorNode.parentElement?.closest('[data-block-id]');
-          if (el) syncPageBlockContent(el.dataset.blockId, el);
+          });
         }
-      } catch (e) {}
-    }
+      } else if (action === 'mergeRight') {
+        if (activeTableCell.blockId !== blockId) { showToast('Haz clic en una celda primero'); return; }
+        const { r, c } = activeTableCell;
+        const cell = rows[r]?.[c];
+        if (!cell || cell.hidden) return;
+        const nextC = c + (cell.colspan || 1);
+        const rightCell = rows[r]?.[nextC];
+        if (!rightCell || rightCell.hidden || (rightCell.rowspan || 1) !== (cell.rowspan || 1)) {
+          showToast('No se puede combinar con la celda derecha');
+          return;
+        }
+        const addedSpan = rightCell.colspan || 1;
+        for (let rr = r; rr < r + (cell.rowspan || 1); rr++) {
+          for (let cc = nextC; cc < nextC + addedSpan; cc++) {
+            if (rows[rr]?.[cc]) {
+              if (rr === r && cc === nextC && rows[rr][cc].html) {
+                cell.html = cell.html ? `${cell.html} ${rows[rr][cc].html}` : rows[rr][cc].html;
+              }
+              rows[rr][cc] = { html: '', colspan: 1, rowspan: 1, hidden: true };
+            }
+          }
+        }
+        cell.colspan = (cell.colspan || 1) + addedSpan;
+      } else if (action === 'mergeDown') {
+        if (activeTableCell.blockId !== blockId) { showToast('Haz clic en una celda primero'); return; }
+        const { r, c } = activeTableCell;
+        const cell = rows[r]?.[c];
+        if (!cell || cell.hidden) return;
+        const nextR = r + (cell.rowspan || 1);
+        const downCell = rows[nextR]?.[c];
+        if (!downCell || downCell.hidden || (downCell.colspan || 1) !== (cell.colspan || 1)) {
+          showToast('No se puede combinar con la celda inferior');
+          return;
+        }
+        const addedRowSpan = downCell.rowspan || 1;
+        for (let rr = nextR; rr < nextR + addedRowSpan; rr++) {
+          for (let cc = c; cc < c + (cell.colspan || 1); cc++) {
+            if (rows[rr]?.[cc]) {
+              if (rr === nextR && cc === c && rows[rr][cc].html) {
+                cell.html = cell.html ? `${cell.html}<br>${rows[rr][cc].html}` : rows[rr][cc].html;
+              }
+              rows[rr][cc] = { html: '', colspan: 1, rowspan: 1, hidden: true };
+            }
+          }
+        }
+        cell.rowspan = (cell.rowspan || 1) + addedRowSpan;
+      } else if (action === 'splitCell') {
+        if (activeTableCell.blockId !== blockId) { showToast('Haz clic en una celda combinada primero'); return; }
+        const { r, c } = activeTableCell;
+        const cell = rows[r]?.[c];
+        if (!cell) return;
+        const rs = cell.rowspan || 1;
+        const cs = cell.colspan || 1;
+        for (let rr = r; rr < r + rs; rr++) {
+          for (let cc = c; cc < c + cs; cc++) {
+            if (rows[rr]?.[cc]) {
+              if (rr === r && cc === c) {
+                rows[rr][cc].rowspan = 1;
+                rows[rr][cc].colspan = 1;
+                rows[rr][cc].hidden = false;
+              } else {
+                rows[rr][cc] = makeCell();
+              }
+            }
+          }
+        }
+      }
 
-    function syncPageBlockContent(blockId, el) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk || !el) return;
-      blk.text = el.textContent || '';
-      blk.html = el.innerHTML || '';
-      scheduleLocalSave();
+      saveState();
+      renderMainBody();
     }
 
     function toggleHeadingCollapse(blockId) {
@@ -2782,14 +2559,137 @@
       renderMainBody();
     }
 
+    function updatePageImageCaption(blockId, val) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      blk.text = val;
+      scheduleLocalSave();
+    }
+
+    function isLikelyImageUrl(url) {
+      if (!/^https?:\/\/\S+$/i.test(url)) return false;
+      if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)(\?.*|#.*)?$/i.test(url)) return true;
+      if (/encrypted-tbn\d*\.gstatic\.com\/images/i.test(url)) return true;
+      if (/images\.unsplash\.com|images\.pexels\.com|i\.imgur\.com|pbs\.twimg\.com|googleusercontent\.com|media\.giphy\.com|cdn\.discordapp\.com\/attachments/i.test(url)) return true;
+      return false;
+    }
+
+    function compressImageDataUrl(dataUrl, callback) {
+      if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length < 350000) {
+        callback(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const ratio = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          callback(canvas.toDataURL('image/jpeg', 0.82));
+        } catch (e) {
+          callback(dataUrl);
+        }
+      };
+      img.onerror = () => callback(dataUrl);
+      img.src = dataUrl;
+    }
+
+    function insertImageBlockInPage(pageId, imageSrc, targetBlockId = null) {
+      if (!pageId || !imageSrc) return;
+      let afterId = targetBlockId;
+      let targetBlk = targetBlockId ? state.entries.find(x => x.id === targetBlockId) : null;
+
+      if (targetBlk && normalizeBlockType(targetBlk) === 'paragraph' && !(targetBlk.text || '').trim()) {
+        targetBlk.type = 'image';
+        targetBlk.image = imageSrc;
+        targetBlk.text = '';
+        targetBlk.html = '';
+        afterId = targetBlk.id;
+      } else {
+        const imgId = uid('blk');
+        const imgBlk = {
+          id: imgId, type: 'image', image: imageSrc, status: 'open', text: '', html: '',
+          date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pageId, createdAt: Date.now()
+        };
+        if (afterId) {
+          const idx = state.entries.findIndex(x => x.id === afterId);
+          if (idx !== -1) state.entries.splice(idx + 1, 0, imgBlk);
+          else state.entries.push(imgBlk);
+        } else {
+          state.entries.push(imgBlk);
+        }
+        afterId = imgId;
+      }
+
+      const nextParaId = uid('blk');
+      const nextPara = {
+        id: nextParaId, type: 'paragraph', status: 'open', text: '', html: '',
+        date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pageId, createdAt: Date.now()
+      };
+      const imgIdx = state.entries.findIndex(x => x.id === afterId);
+      if (imgIdx !== -1) state.entries.splice(imgIdx + 1, 0, nextPara);
+      else state.entries.push(nextPara);
+
+      saveState();
+      renderMainBody();
+      setTimeout(() => {
+        const el = document.querySelector(`[data-block-id="${nextParaId}"]`);
+        if (el) { el.focus(); keepElementComfortablyVisible(el); }
+      }, 20);
+    }
+
+    function insertPlainTextFast(plainText) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(plainText);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
+    function keepElementComfortablyVisible(el) {
+      if (!el) return;
+      const scroller = document.getElementById('pageBlocksScrollContainer') || document.getElementById('mainScrollContainer');
+      if (!scroller) return;
+      const sRect = scroller.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      const bottomLimit = sRect.top + sRect.height * 0.72;
+      const topLimit = sRect.top + 32;
+      if (eRect.bottom > bottomLimit) {
+        scroller.scrollBy({ top: eRect.bottom - (sRect.top + sRect.height * 0.55), behavior: 'smooth' });
+      } else if (eRect.top < topLimit) {
+        scroller.scrollBy({ top: eRect.top - (sRect.top + 60), behavior: 'smooth' });
+      }
+    }
+
+    function syncPageBlockContent(blockId, el) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !el) return;
+      blk.text = el.textContent || '';
+      blk.html = el.innerHTML;
+      scheduleLocalSave();
+    }
+
     function addPageBlock(pageId, type = 'paragraph', text = '', afterBlockId = null, focusNew = true, headingLevel = null) {
       const newId = uid('blk');
       const newEntry = {
         id: newId,
         type,
-        headingLevel: type === 'heading' ? (headingLevel || 2) : null,
-        collapsed: false,
-        tableData: type === 'table' ? createDefaultTableData(3, 3) : null,
+        headingLevel: headingLevel || null,
+        tableData: type === 'table' ? createDefaultTableData() : null,
         status: 'open',
         text,
         html: escapeHtml(text),
@@ -2812,38 +2712,82 @@
       if (focusNew) {
         setTimeout(() => {
           const el = document.querySelector(`[data-block-id="${newId}"]`);
-          if (el) {
-            el.focus();
-            keepElementComfortablyVisible(el);
-          }
+          if (el) { el.focus(); keepElementComfortablyVisible(el); }
         }, 15);
       }
     }
 
     function handlePageBlockPaste(event, pageId, blockId) {
+      const cd = event.clipboardData || window.clipboardData;
+      if (!cd) return;
+
+      const items = cd.items;
+      if (items) {
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            event.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                compressImageDataUrl(reader.result, (finalDataUrl) => {
+                  insertImageBlockInPage(pageId, finalDataUrl, blockId);
+                  showToast('Imagen añadida a la hoja');
+                });
+              };
+              reader.readAsDataURL(file);
+            }
+            return;
+          }
+        }
+      }
+
       event.preventDefault();
-      const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
+      const plain = cd.getData('text/plain') || '';
+      const trimmed = plain.trim();
+
+      if (isLikelyImageUrl(trimmed)) {
+        insertImageBlockInPage(pageId, trimmed, blockId);
+        showToast('Imagen insertada desde enlace');
+        return;
+      }
+
       insertPlainTextFast(plain);
       const el = event.currentTarget;
       syncPageBlockContent(blockId, el);
       keepElementComfortablyVisible(el);
+
+      if (/^https?:\/\/\S+$/i.test(trimmed)) {
+        const probe = new Image();
+        probe.onload = () => {
+          const blk = state.entries.find(x => x.id === blockId);
+          if (!blk || blk.deleted) return;
+          if ((blk.text || '').trim() === trimmed) {
+            blk.text = '';
+            blk.html = '';
+            insertImageBlockInPage(pageId, trimmed, blockId);
+            showToast('Enlace reconocido como imagen');
+          }
+        };
+        probe.src = trimmed;
+      }
     }
 
     function handlePageBlockInput(event, pageId, blockId) {
       const el = event.currentTarget;
-      const fullText = el.textContent || '';
       syncPageBlockContent(blockId, el);
-      keepElementComfortablyVisible(el);
 
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu) return;
-      const tail = fullText.length > 80 ? fullText.slice(-80) : fullText;
+
+      const fullText = el.textContent || '';
+      const tail = fullText.slice(-40);
       const slashMatch = tail.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*)$/);
       const atMatch = tail.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
 
       if (slashMatch) {
         const q = slashMatch[1].toLowerCase();
-        const opts = PAGE_SLASH_COMMANDS.filter(c => !q || c.aliases.some(a => a.startsWith(q)) || c.label.toLowerCase().includes(q));
+        const opts = PAGE_SLASH_COMMANDS.filter(c => !q || c.aliases.some(a => a.startsWith(q)));
         if (opts.length) {
           pageEditorSlashItems = opts.map(o => ({ ...o, pageId, blockId }));
           pageEditorSlashIndex = 0;
@@ -2875,24 +2819,18 @@
       menu.innerHTML = pageEditorSlashItems.map((item, idx) => `
         <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(${idx})"
           class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition ${idx === pageEditorSlashIndex ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800'}">
-          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">${item.icon}</span>
+          <span class="w-6 text-center font-bold text-neutral-400">${item.icon}</span>
           <span class="truncate">${escapeHtml(item.label)}</span>
         </button>
       `).join('');
       menu.classList.remove('hidden');
 
       const rect = anchorEl.getBoundingClientRect();
-      const menuHeight = Math.min(menu.scrollHeight || 260, 288);
-      const spaceBelow = window.innerHeight - rect.bottom - 16;
-      const left = Math.max(16, Math.min(rect.left, window.innerWidth - 275));
-
-      menu.style.left = `${left}px`;
-      if (spaceBelow < menuHeight && rect.top > menuHeight + 16) {
-        // Posicionar estrictamente encima de la línea activa para no tapar el texto
-        menu.style.top = `${Math.max(12, rect.top - menuHeight - 8)}px`;
-      } else {
-        menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - menuHeight - 12)}px`;
-      }
+      const menuH = Math.min(menu.offsetHeight || 240, 288);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const topPos = spaceBelow < menuH + 16 ? Math.max(12, rect.top - menuH - 6) : Math.min(rect.bottom + 6, window.innerHeight - menuH - 12);
+      menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 275))}px`;
+      menu.style.top = `${topPos}px`;
     }
 
     function executePageSlashMenuItem(index) {
@@ -2907,9 +2845,7 @@
 
       if (item.kind === 'btype') {
         blk.type = item.type;
-        blk.blockStyle = null;
         blk.headingLevel = item.headingLevel || null;
-        blk.collapsed = false;
         const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
         blk.text = cleanedText;
         blk.html = escapeHtml(cleanedText);
@@ -2919,13 +2855,20 @@
           const el = document.querySelector(`[data-block-id="${blk.id}"]`);
           if (el) { el.focus(); keepElementComfortablyVisible(el); }
         }, 15);
+      } else if (item.kind === 'image') {
+        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        blk.text = cleanedText;
+        blk.html = escapeHtml(cleanedText);
+        saveState();
+        renderMainBody();
+        triggerImageUpload('page', item.pageId, null, null, blk.id);
       } else if (item.kind === 'table' || item.kind === 'divider') {
         const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
         if (!cleanedText) {
           blk.type = item.kind;
+          if (item.kind === 'table') blk.tableData = createDefaultTableData();
           blk.text = '';
           blk.html = '';
-          if (item.kind === 'table') blk.tableData = createDefaultTableData(3, 3);
           saveState();
           renderMainBody();
         } else {
@@ -2935,8 +2878,9 @@
         }
       } else if (item.kind === 'link_col' || item.kind === 'link_page') {
         const cleanedText = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
-        blk.text = cleanedText ? `${cleanedText} @${item.name} ` : `@${item.name} `;
-        blk.html = escapeHtml(blk.text);
+        const nextText = cleanedText ? `${cleanedText} @${item.name} ` : `@${item.name} `;
+        blk.text = nextText;
+        blk.html = escapeHtml(nextText);
         saveState();
         renderMainBody();
         setTimeout(() => {
@@ -2978,25 +2922,27 @@
         event.preventDefault();
         const curBlk = state.entries.find(x => x.id === blockId);
         const curType = curBlk ? normalizeBlockType(curBlk) : 'paragraph';
-        const nextType = ['checkbox', 'bullet', 'numbered'].includes(curType) ? curType : 'paragraph';
+        const continueTypes = ['checkbox', 'bullet', 'numbered'];
+        const nextType = continueTypes.includes(curType) && (curBlk.text || '').trim() ? curType : 'paragraph';
+        if (continueTypes.includes(curType) && !(curBlk.text || '').trim()) {
+          curBlk.type = 'paragraph';
+          saveState();
+          renderMainBody();
+          setTimeout(() => { document.querySelector(`[data-block-id="${blockId}"]`)?.focus(); }, 15);
+          return;
+        }
         addPageBlock(pageId, nextType, '', blockId, true);
       } else if (event.key === 'Backspace') {
         const el = event.currentTarget;
-        if (!(el.innerText || '').trim()) {
+        if (!(el.textContent || '').trim()) {
           const curBlk = state.entries.find(x => x.id === blockId);
-          const curType = curBlk ? normalizeBlockType(curBlk) : 'paragraph';
-          // Si es lista/título vacío, primero convertirlo en párrafo normal
-          if (curBlk && curType !== 'paragraph') {
+          if (curBlk && normalizeBlockType(curBlk) !== 'paragraph') {
             event.preventDefault();
             curBlk.type = 'paragraph';
-            curBlk.blockStyle = null;
             curBlk.headingLevel = null;
             saveState();
             renderMainBody();
-            setTimeout(() => {
-              const sameEl = document.querySelector(`[data-block-id="${blockId}"]`);
-              if (sameEl) sameEl.focus();
-            }, 15);
+            setTimeout(() => { document.querySelector(`[data-block-id="${blockId}"]`)?.focus(); }, 15);
             return;
           }
           const pageBlocks = getActiveEntries().filter(ch => ch.parentId === pageId);
@@ -3006,10 +2952,7 @@
             const prevBlk = pageBlocks[Math.max(0, pos - 1)];
             deletePageBlock(blockId);
             if (prevBlk && prevBlk.id !== blockId) {
-              setTimeout(() => {
-                const prevEl = document.querySelector(`[data-block-id="${prevBlk.id}"]`);
-                if (prevEl) prevEl.focus();
-              }, 15);
+              setTimeout(() => { document.querySelector(`[data-block-id="${prevBlk.id}"]`)?.focus(); }, 15);
             }
           }
         }
@@ -3022,7 +2965,8 @@
       pg.collectionId = colId || null;
       pg.collectionIds = colId ? [colId] : [];
       saveState();
-      renderAll();
+      renderSidebar();
+      renderHeader();
     }
 
     function updatePageDate(pageId, dateVal) {
@@ -3030,11 +2974,10 @@
       if (!pg) return;
       pg.date = dateVal || null;
       saveState();
-      renderAll();
     }
 
     /* ==========================================================================
-       DRAG & DROP DE ENTRADAS (REORDENAR Y ANIDAR DENTRO DE OTRA)
+       DRAG & DROP DE ENTRADAS Y COLECCIONES
        ========================================================================== */
     function isEntryDescendant(potentialChildId, ancestorId) {
       let cur = state.entries.find(x => x.id === potentialChildId);
@@ -3048,10 +2991,7 @@
     function handleEntryDragStart(event, id) {
       event.stopPropagation();
       draggedEntryId = id;
-      if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', id);
-      }
+      if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', id); }
     }
 
     function handleEntryDragOver(event, targetId) {
@@ -3062,16 +3002,9 @@
       const rect = el.getBoundingClientRect();
       const ratio = (event.clientY - rect.top) / Math.max(rect.height, 1);
       el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
-      if (ratio < 0.28) {
-        dragEntryPosition = 'before';
-        el.classList.add('drag-drop-before');
-      } else if (ratio > 0.72) {
-        dragEntryPosition = 'after';
-        el.classList.add('drag-drop-after');
-      } else {
-        dragEntryPosition = 'inside';
-        el.classList.add('drag-drop-inside');
-      }
+      if (ratio < 0.28) { dragEntryPosition = 'before'; el.classList.add('drag-drop-before'); }
+      else if (ratio > 0.72) { dragEntryPosition = 'after'; el.classList.add('drag-drop-after'); }
+      else { dragEntryPosition = 'inside'; el.classList.add('drag-drop-inside'); }
     }
 
     function handleEntryDragLeave(event) {
@@ -3137,9 +3070,6 @@
       renderAll();
     }
 
-    /* ==========================================================================
-       DRAG & DROP DE COLECCIONES (REORDENAR Y ANIDAR CARPETAS)
-       ========================================================================== */
     function isColDescendant(potentialChildId, ancestorId) {
       let cur = state.collections.find(c => c.id === potentialChildId);
       while (cur && cur.parentId) {
@@ -3152,10 +3082,7 @@
     function handleColDragStart(event, colId) {
       event.stopPropagation();
       draggedColId = colId;
-      if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', colId);
-      }
+      if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', colId); }
     }
 
     function handleColDragOver(event, targetColId) {
@@ -3166,16 +3093,9 @@
       const rect = el.getBoundingClientRect();
       const ratio = (event.clientY - rect.top) / Math.max(rect.height, 1);
       el.classList.remove('drag-drop-before', 'drag-drop-after', 'drag-drop-inside');
-      if (ratio < 0.28) {
-        dragColPosition = 'before';
-        el.classList.add('drag-drop-before');
-      } else if (ratio > 0.72) {
-        dragColPosition = 'after';
-        el.classList.add('drag-drop-after');
-      } else {
-        dragColPosition = 'inside';
-        el.classList.add('drag-drop-inside');
-      }
+      if (ratio < 0.28) { dragColPosition = 'before'; el.classList.add('drag-drop-before'); }
+      else if (ratio > 0.72) { dragColPosition = 'after'; el.classList.add('drag-drop-after'); }
+      else { dragColPosition = 'inside'; el.classList.add('drag-drop-inside'); }
     }
 
     function handleColDragLeave(event) {
@@ -3216,20 +3136,14 @@
       event.currentTarget.classList.add('drag-drop-inside');
     }
 
-    function handleColRootDragLeave(event) {
-      event.currentTarget.classList.remove('drag-drop-inside');
-    }
+    function handleColRootDragLeave(event) { event.currentTarget.classList.remove('drag-drop-inside'); }
 
     function handleColRootDrop(event) {
       event.preventDefault();
       event.currentTarget.classList.remove('drag-drop-inside');
       if (!draggedColId) return;
       const dragged = state.collections.find(c => c.id === draggedColId);
-      if (dragged) {
-        dragged.parentId = null;
-        saveState();
-        renderAll();
-      }
+      if (dragged) { dragged.parentId = null; saveState(); renderAll(); }
       draggedColId = null;
     }
 
@@ -3271,13 +3185,7 @@
       if (!e) return;
       const nextDay = addDays(e.date || toIsoDate(new Date()), 1);
       e.status = 'migrated';
-      state.entries.push({
-        ...e,
-        id: uid('ent'),
-        status: 'open',
-        date: nextDay,
-        createdAt: Date.now()
-      });
+      state.entries.push({ ...e, id: uid('ent'), status: 'open', date: nextDay, createdAt: Date.now() });
       saveState();
       renderAll();
       showToast('Tarea migrada al día siguiente');
@@ -3305,7 +3213,7 @@
         if (filterDatePreset === 'week' && (!e.date || e.date < monIso || e.date > sunIso)) return false;
         if (filterDatePreset === 'month' && (!e.date || !e.date.startsWith(monthPrefix))) return false;
         if (filterDatePreset === 'nodate' && e.date) return false;
-        if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery) && !(e.eventDesc || '').toLowerCase().includes(searchQuery)) return false;
+        if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery)) return false;
         return true;
       });
     }
@@ -3514,9 +3422,7 @@
                       <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-neutral-600">
                         <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
                       </div>
-                      <div class="grid grid-cols-7 gap-1.5">
-                        ${cellsHtml}
-                      </div>
+                      <div class="grid grid-cols-7 gap-1.5">${cellsHtml}</div>
                     </div>
                   `;
                 }).join('')}
@@ -3544,7 +3450,7 @@
           <div class="max-w-3xl space-y-2">
             ${deleted.length ? deleted.map(e => `
               <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
-                <span class="text-neutral-300 truncate">${escapeHtml(e.text)}</span>
+                <span class="text-neutral-300 truncate">${escapeHtml(e.text || (e.image ? 'Imagen' : 'Elemento'))}</span>
                 <div class="flex items-center gap-2">
                   <button onclick="restoreDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-neutral-200">Restaurar</button>
                   <button onclick="purgeDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
@@ -3761,8 +3667,8 @@
       document.getElementById('calModalGrid').innerHTML = html;
     }
 
-    function triggerImageUpload(mode, entryId = null, defaultDate = null, defaultColId = null) {
-      pendingUploadTarget = { mode, entryId, defaultDate, defaultColId };
+    function triggerImageUpload(mode, entryId = null, defaultDate = null, defaultColId = null, targetBlockId = null) {
+      pendingUploadTarget = { mode, entryId, defaultDate, defaultColId, targetBlockId };
       document.getElementById('hiddenImageInput').click();
     }
 
@@ -3771,7 +3677,14 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        insertImageEntryDirectly(reader.result, pendingUploadTarget.defaultDate || null, pendingUploadTarget.defaultColId || null);
+        compressImageDataUrl(reader.result, (finalDataUrl) => {
+          if (pendingUploadTarget.mode === 'page' && pendingUploadTarget.entryId) {
+            insertImageBlockInPage(pendingUploadTarget.entryId, finalDataUrl, pendingUploadTarget.targetBlockId || null);
+            showToast('Imagen añadida a la hoja');
+          } else {
+            insertImageEntryDirectly(finalDataUrl, pendingUploadTarget.defaultDate || null, pendingUploadTarget.defaultColId || null);
+          }
+        });
       };
       reader.readAsDataURL(file);
       event.target.value = '';
@@ -3786,7 +3699,9 @@
           const file = item.getAsFile();
           const reader = new FileReader();
           reader.onload = () => {
-            insertImageEntryDirectly(reader.result, defaultDate || null, defaultColId || null);
+            compressImageDataUrl(reader.result, (finalDataUrl) => {
+              insertImageEntryDirectly(finalDataUrl, defaultDate || null, defaultColId || null);
+            });
           };
           reader.readAsDataURL(file);
           return;
@@ -3823,6 +3738,38 @@
     window.addEventListener('DOMContentLoaded', () => {
       renderAll();
     });
-  </script>
 
-</body></html>
+    // Permitir pegar imágenes o enlaces de imagen en la Hoja incluso sin foco dentro de un bloque
+    document.addEventListener('paste', (event) => {
+      if (currentView !== 'page' || !activePageId || isUserActivelyEditing()) return;
+      const cd = event.clipboardData || window.clipboardData;
+      if (!cd) return;
+      if (cd.items) {
+        for (const item of cd.items) {
+          if (item.type && item.type.startsWith('image/')) {
+            event.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                compressImageDataUrl(reader.result, (finalDataUrl) => {
+                  insertImageBlockInPage(activePageId, finalDataUrl, null);
+                  showToast('Imagen añadida a la hoja');
+                });
+              };
+              reader.readAsDataURL(file);
+            }
+            return;
+          }
+        }
+      }
+      const trimmed = (cd.getData('text/plain') || '').trim();
+      if (isLikelyImageUrl(trimmed)) {
+        event.preventDefault();
+        insertImageBlockInPage(activePageId, trimmed, null);
+        showToast('Imagen insertada desde enlace');
+      }
+    });
+  </script>
+</body>
+</html>
