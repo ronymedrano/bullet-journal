@@ -123,10 +123,17 @@
 
     <!-- Pie de barra lateral -->
     <div class="p-3 bg-[#121212] space-y-1.5 shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <button onclick="openDriveModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800/70 transition">
+      <button onclick="openCloudSyncModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-200 hover:text-white hover:bg-neutral-800/70 transition">
+        <span class="flex items-center gap-2 min-w-0">
+          <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
+          <span id="cloudStatusLabel" class="truncate">Nube (Tiempo real)</span>
+        </span>
+        <span id="cloudStatusBadge" class="text-[10px] text-neutral-500 truncate max-w-[90px]">Configurar</span>
+      </button>
+      <button onclick="openDriveModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-800/70 transition">
         <span class="flex items-center gap-2 min-w-0">
           <span id="driveStatusDot" class="w-2 h-2 rounded-full bg-neutral-600 shrink-0"></span>
-          <span id="driveStatusLabel" class="truncate">Google Drive</span>
+          <span id="driveStatusLabel" class="truncate">Respaldo Drive</span>
         </span>
         <span id="driveFolderBadge" class="text-[10px] text-neutral-500 truncate max-w-[90px]">Conectar</span>
       </button>
@@ -441,6 +448,60 @@
     </div>
   </div>
 
+  <!-- Modal Sincronización Automática en Tiempo Real (Firebase) -->
+  <div id="cloudSyncModal" onclick="if(event.target===this) closeCloudSyncModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Sincronización automática (PC ↔ Móvil)</div>
+          <h3 class="text-base font-bold text-white">Nube en tiempo real</h3>
+        </div>
+        <button onclick="closeCloudSyncModal()" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white">✕</button>
+      </div>
+
+      <div class="bg-[#131313] rounded-2xl p-3.5 space-y-1.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-neutral-400">Estado:</span>
+          <span id="cloudModalStatusText" class="font-medium text-neutral-200">Sin configurar</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-neutral-400">Cuenta:</span>
+          <span id="cloudModalUserText" class="font-medium text-sky-400 truncate max-w-[210px]">—</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-neutral-400">Última actualización:</span>
+          <span id="cloudModalLastSyncText" class="text-neutral-500">—</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 pt-1 text-xs">
+        <button id="cloudLoginBtn" type="button" onclick="window.CloudSync?.signInGoogle()" class="col-span-2 py-3 px-4 rounded-2xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Iniciar sesión con Google</button>
+        <button type="button" onclick="window.CloudSync?.forceFullPush(true)" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-neutral-700 text-neutral-100 font-medium transition">Subir todo ahora</button>
+        <button type="button" onclick="window.CloudSync?.signOutUser()" class="py-2.5 px-3 rounded-2xl bg-[#242424] hover:bg-red-500/20 text-neutral-300 hover:text-red-300 font-medium transition">Cerrar sesión</button>
+      </div>
+
+      <details id="cloudConfigDetails" class="bg-[#131313] rounded-2xl p-3 text-xs">
+        <summary class="cursor-pointer text-neutral-400 hover:text-neutral-200 select-none">Configuración de Firebase (pegar credenciales)</summary>
+        <div class="space-y-2.5 pt-3">
+          <p class="text-[11px] text-neutral-500 leading-relaxed">
+            Pega aquí el objeto JSON de tu proyecto Firebase (o colócalo en <code class="text-neutral-300">DEFAULT_FIREBASE_CONFIG</code> dentro de <code class="text-neutral-300">index.html</code> para que funcione directo en todos tus dispositivos).
+          </p>
+          <textarea id="cloudFirebaseConfigInput" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'
+            class="w-full bg-[#222222] rounded-xl p-2.5 text-[11px] font-mono text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none"></textarea>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="window.CloudSync?.clearSavedConfig()" class="px-3 py-1.5 rounded-xl text-neutral-400 hover:text-red-400">Limpiar</button>
+            <button type="button" onclick="window.CloudSync?.saveConfigFromModal()" class="px-4 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Guardar configuración</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="pt-1 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
+        <span>¿Quieres un respaldo extra en Drive?</span>
+        <button type="button" onclick="closeCloudSyncModal(); openDriveModal();" class="px-2.5 py-1 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-200">Abrir Google Drive</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Inputs ocultos globales -->
   <input id="paletteColorPicker" type="color" class="fixed opacity-0 pointer-events-none w-1 h-1" style="top:0;left:0;" oninput="handlePalettePickerInput(this.value)" onchange="handlePalettePickerChange(this.value)">
   <input id="importJsonInput" type="file" accept="application/json" class="hidden" onchange="importLocalJsonBackup(event)">
@@ -578,9 +639,72 @@
         state._updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         scheduleDriveAutoSync();
+        if (window.CloudSync) window.CloudSync.schedulePush();
       } catch (e) {
         showToast('Memoria local llena: intenta usar imágenes más ligeras o enlaces.');
       }
+    }
+
+    // Fusión inteligente por elemento para que ningún dispositivo sobrescriba cambios del otro
+    function mergeStatesById(localSt, remoteSt) {
+      const mergeArr = (locArr = [], remArr = []) => {
+        const map = new Map();
+        locArr.forEach(item => { if (item && item.id) map.set(item.id, item); });
+        remArr.forEach(item => {
+          if (!item || !item.id) return;
+          const existing = map.get(item.id);
+          if (!existing) {
+            map.set(item.id, item);
+          } else {
+            const locTs = Number(existing.updatedAt || existing.createdAt || 0);
+            const remTs = Number(item.updatedAt || item.createdAt || 0);
+            if (remTs > locTs) map.set(item.id, item);
+          }
+        });
+        return Array.from(map.values());
+      };
+
+      const mergedCols = mergeArr(localSt.collections, remoteSt.collections).map(c => ({
+        ...c,
+        collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed)
+      }));
+      const mergedEntries = mergeArr(localSt.entries, remoteSt.entries);
+      const mergedHabits = mergeArr(localSt.habits, remoteSt.habits).map(h => {
+        const locH = (localSt.habits || []).find(x => x.id === h.id);
+        const remH = (remoteSt.habits || []).find(x => x.id === h.id);
+        return {
+          ...h,
+          logs: { ...(locH?.logs || {}), ...(remH?.logs || {}) }
+        };
+      });
+      const mergedReflections = { ...(localSt.reflections || {}) };
+      Object.entries(remoteSt.reflections || {}).forEach(([dateKey, rVal]) => {
+        const lVal = mergedReflections[dateKey];
+        if (!lVal || Number(rVal.updatedAt || 0) > Number(lVal.updatedAt || 0)) {
+          mergedReflections[dateKey] = rVal;
+        }
+      });
+
+      return {
+        collections: mergedCols,
+        entries: mergedEntries,
+        reflections: mergedReflections,
+        habits: mergedHabits,
+        _updatedAt: Math.max(Number(localSt._updatedAt || 0), Number(remoteSt._updatedAt || 0), Date.now())
+      };
+    }
+
+    function openCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      if (window.CloudSync) window.CloudSync.refreshModal();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCloudSyncModal() {
+      const modal = document.getElementById('cloudSyncModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function scheduleLocalSave() {
@@ -893,18 +1017,9 @@
           });
           if (dlRes.ok) {
             const remoteState = await dlRes.json();
-            const remoteUpdated = Number(remoteState._updatedAt || 0);
-            const localUpdated = Number(state._updatedAt || 0);
-            const localHasEntries = Array.isArray(state.entries) && state.entries.length > 0;
-            const remoteHasEntries = Array.isArray(remoteState.entries) && remoteState.entries.length > 0;
-            if ((remoteUpdated > localUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
-              state = {
-                collections: Array.isArray(remoteState.collections) ? remoteState.collections.map(c => ({ ...c, collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed) })) : state.collections,
-                entries: Array.isArray(remoteState.entries) ? remoteState.entries : state.entries,
-                reflections: remoteState.reflections || state.reflections,
-                habits: Array.isArray(remoteState.habits) ? remoteState.habits : state.habits,
-                _updatedAt: Math.max(remoteUpdated, Date.now())
-              };
+            if (remoteState && (remoteState.entries || remoteState.collections)) {
+              // Fusión inteligente: combina cambios locales y de Drive sin borrar ninguno
+              state = mergeStatesById(state, remoteState);
               localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
               if (!isUserActivelyEditing()) renderAll();
               downloadedNewer = true;
@@ -912,7 +1027,8 @@
           }
         }
 
-        if (!downloadedNewer) {
+        // Siempre subir el resultado fusionado a Drive para mantener ambos lados al día
+        {
           const boundary = 'bujo_sync_boundary_' + Date.now();
           const metadata = { name: DRIVE_DB_FILENAME, mimeType: 'application/json' };
           if (!remoteFile && driveConfig.folderId) metadata.parents = [driveConfig.folderId];
@@ -946,7 +1062,7 @@
         const now = new Date();
         driveLastSyncLabel = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         updateDriveUiStatus();
-        if (notify) showToast(downloadedNewer ? 'Datos actualizados desde Google Drive' : 'Sincronizado con Google Drive');
+        if (notify) showToast(downloadedNewer ? 'Fusionado y respaldado en Google Drive' : 'Respaldado en Google Drive');
       } catch (e) {
         updateDriveUiStatus();
         if (notify) showToast('Error al sincronizar con Google Drive');
@@ -3819,6 +3935,392 @@
         showToast('Imagen insertada desde enlace');
       }
     });
+  </script>
+
+  <!-- ========================================================================
+       MOTOR DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE AUTH + FIRESTORE)
+       ======================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      onSnapshot,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const FB_CFG_STORAGE_KEY = 'bujo_firebase_cfg_v1';
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'bullet-journal-anytype';
+
+    // Configuración de Firebase integrada para sincronización automática PC ↔ Móvil
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCCRQNgvfCVYO6iqpTP2aqPFEr76gmf7Kw",
+      authDomain: "mi-bullet-journal-386ec.firebaseapp.com",
+      projectId: "mi-bullet-journal-386ec",
+      storageBucket: "mi-bullet-journal-386ec.firebasestorage.app",
+      messagingSenderId: "908250284231",
+      appId: "1:908250284231:web:b52494c7ffd7f602ebbee2"
+    };
+
+    let fbApp = null;
+    let fbAuth = null;
+    let fbDb = null;
+    let currentUser = null;
+    let unsubscribers = [];
+    let pushTimer = null;
+    let lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
+    let lastSyncTimeStr = '—';
+    let isApplyingRemote = false;
+
+    function resolveFirebaseConfig() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const envCfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (envCfg && envCfg.apiKey && envCfg.projectId) return envCfg;
+        }
+      } catch (e) {}
+
+      if (DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.projectId) {
+        return DEFAULT_FIREBASE_CONFIG;
+      }
+
+      try {
+        const saved = localStorage.getItem(FB_CFG_STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function setCloudUi(status, detail = '') {
+      const dot = document.getElementById('cloudStatusDot');
+      const label = document.getElementById('cloudStatusLabel');
+      const badge = document.getElementById('cloudStatusBadge');
+      const mStatus = document.getElementById('cloudModalStatusText');
+      const mUser = document.getElementById('cloudModalUserText');
+      const mSync = document.getElementById('cloudModalLastSyncText');
+      if (!dot) return;
+
+      if (status === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+        label.textContent = 'Sincronizando...';
+        if (mStatus) mStatus.textContent = 'Sincronizando cambios...';
+      } else if (status === 'connected') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
+        label.textContent = 'Nube activa';
+        badge.textContent = 'En vivo';
+        if (mStatus) mStatus.textContent = 'Conectado en tiempo real';
+      } else if (status === 'ready') {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-400 shrink-0';
+        label.textContent = 'Nube (Tiempo real)';
+        badge.textContent = 'Iniciar sesión';
+        if (mStatus) mStatus.textContent = 'Listo para iniciar sesión';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-neutral-600 shrink-0';
+        label.textContent = 'Nube (Tiempo real)';
+        badge.textContent = 'Configurar';
+        if (mStatus) mStatus.textContent = detail || 'Sin configurar';
+      }
+
+      if (mUser) mUser.textContent = currentUser ? (currentUser.email || currentUser.displayName || currentUser.uid) : '—';
+      if (mSync) mSync.textContent = lastSyncTimeStr;
+    }
+
+    function markSyncTime() {
+      const now = new Date();
+      lastSyncTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    }
+
+    function cleanDocData(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function userColRef(colName) {
+      return collection(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName);
+    }
+
+    function userDocRef(colName, docId) {
+      return doc(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName, docId);
+    }
+
+    function detachListeners() {
+      unsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
+      unsubscribers = [];
+    }
+
+    function startRealtimeListeners() {
+      detachListeners();
+      if (!fbDb || !currentUser) return;
+
+      const handleSnapshotError = (err) => {
+        console.error('Firestore listener error:', err);
+        setCloudUi('unconfigured', 'Error de permisos en Firestore');
+      };
+
+      const mergeCollectionSnapshot = (colName, snap) => {
+        let changed = false;
+        const activeEditingId = document.activeElement?.dataset?.blockId || null;
+
+        snap.forEach((docSnap) => {
+          const remoteItem = docSnap.data();
+          if (!remoteItem || !remoteItem.id) return;
+          const serialized = JSON.stringify(remoteItem);
+          lastSyncedMap[colName][remoteItem.id] = serialized;
+
+          if (colName === 'reflections') {
+            const loc = state.reflections[remoteItem.id];
+            if (!loc || Number(remoteItem.updatedAt || 0) > Number(loc.updatedAt || 0)) {
+              state.reflections[remoteItem.id] = {
+                mind: remoteItem.mind || '',
+                priority: remoteItem.priority || '',
+                updatedAt: remoteItem.updatedAt || Date.now()
+              };
+              changed = true;
+            }
+            return;
+          }
+
+          const arr = state[colName];
+          const idx = arr.findIndex(x => x.id === remoteItem.id);
+          if (idx === -1) {
+            arr.push(remoteItem);
+            changed = true;
+          } else {
+            const locItem = arr[idx];
+            // No interrumpir el bloque exacto en el que el usuario está escribiendo ahora
+            if (colName === 'entries' && activeEditingId && activeEditingId === remoteItem.id) return;
+
+            const locTs = Number(locItem.updatedAt || locItem.createdAt || 0);
+            const remTs = Number(remoteItem.updatedAt || remoteItem.createdAt || 0);
+            if (remTs > locTs || JSON.stringify(locItem) !== serialized) {
+              if (remTs >= locTs) {
+                arr[idx] = remoteItem;
+                changed = true;
+              }
+            }
+          }
+        });
+
+        if (changed) {
+          isApplyingRemote = true;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            markSyncTime();
+            setCloudUi('connected');
+            if (!isUserActivelyEditing()) {
+              renderAll();
+            } else {
+              renderSidebar();
+            }
+          } finally {
+            isApplyingRemote = false;
+          }
+        }
+      };
+
+      ['collections', 'entries', 'habits', 'reflections'].forEach((colName) => {
+        const unsub = onSnapshot(
+          userColRef(colName),
+          (snap) => mergeCollectionSnapshot(colName, snap),
+          handleSnapshotError
+        );
+        unsubscribers.push(unsub);
+      });
+    }
+
+    async function pushDiffToFirestore(forceAll = false, notify = false) {
+      if (!fbDb || !currentUser || isApplyingRemote) return;
+      setCloudUi('syncing');
+
+      try {
+        const ops = [];
+        const nowTs = Date.now();
+
+        const collectArrayOps = (colName) => {
+          const list = Array.isArray(state[colName]) ? state[colName] : [];
+          list.forEach((item) => {
+            if (!item || !item.id) return;
+            const clean = cleanDocData(item);
+            const prevStr = lastSyncedMap[colName][item.id];
+            const curStr = JSON.stringify(clean);
+            if (forceAll || prevStr !== curStr) {
+              clean.updatedAt = nowTs;
+              item.updatedAt = nowTs;
+              ops.push({ colName, id: item.id, data: clean });
+            }
+          });
+        };
+
+        collectArrayOps('collections');
+        collectArrayOps('entries');
+        collectArrayOps('habits');
+
+        Object.entries(state.reflections || {}).forEach(([dateKey, val]) => {
+          const clean = cleanDocData({ id: dateKey, mind: val.mind || '', priority: val.priority || '', updatedAt: val.updatedAt || nowTs });
+          const prevStr = lastSyncedMap.reflections[dateKey];
+          const curStr = JSON.stringify(clean);
+          if (forceAll || prevStr !== curStr) {
+            clean.updatedAt = nowTs;
+            state.reflections[dateKey].updatedAt = nowTs;
+            ops.push({ colName: 'reflections', id: dateKey, data: clean });
+          }
+        });
+
+        // Escribir en lotes de máximo 400 operaciones (límite Firestore: 500)
+        for (let i = 0; i < ops.length; i += 400) {
+          const chunk = ops.slice(i, i + 400);
+          const batch = writeBatch(fbDb);
+          chunk.forEach(op => {
+            batch.set(userDocRef(op.colName, op.id), op.data, { merge: true });
+          });
+          await batch.commit();
+          chunk.forEach(op => {
+            lastSyncedMap[op.colName][op.id] = JSON.stringify(op.data);
+          });
+        }
+
+        if (ops.length > 0) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        markSyncTime();
+        setCloudUi('connected');
+        if (notify) showToast(ops.length ? `Sincronizados ${ops.length} elementos en la nube` : 'Todo ya está al día en la nube');
+      } catch (e) {
+        console.error('Error subiendo a Firestore:', e);
+        setCloudUi('connected');
+        if (notify) showToast('Error al subir a la nube: revisa las reglas de Firestore');
+      }
+    }
+
+    function initFirebaseEngine() {
+      const cfg = resolveFirebaseConfig();
+      if (!cfg) {
+        setCloudUi('unconfigured');
+        return false;
+      }
+
+      try {
+        if (!fbApp) {
+          fbApp = initializeApp(cfg);
+          fbAuth = getAuth(fbApp);
+          fbDb = getFirestore(fbApp);
+
+          onAuthStateChanged(fbAuth, async (user) => {
+            currentUser = user;
+            if (user) {
+              setCloudUi('connected');
+              startRealtimeListeners();
+              // Empuje inicial suave por si hubo cambios offline antes de iniciar sesión
+              setTimeout(() => pushDiffToFirestore(false, false), 1500);
+            } else {
+              detachListeners();
+              lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
+              setCloudUi('ready');
+            }
+          });
+        }
+        return true;
+      } catch (e) {
+        console.error('Firebase init error:', e);
+        setCloudUi('unconfigured', 'Configuración inválida');
+        return false;
+      }
+    }
+
+    window.CloudSync = {
+      schedulePush() {
+        if (!fbDb || !currentUser || isApplyingRemote) return;
+        clearTimeout(pushTimer);
+        pushTimer = setTimeout(() => {
+          pushDiffToFirestore(false, false);
+        }, 1200);
+      },
+
+      async forceFullPush(notify = true) {
+        if (!currentUser) {
+          showToast('Inicia sesión con Google primero');
+          return;
+        }
+        await pushDiffToFirestore(true, notify);
+      },
+
+      async signInGoogle() {
+        if (!fbAuth && !initFirebaseEngine()) {
+          const det = document.getElementById('cloudConfigDetails');
+          if (det) det.open = true;
+          showToast('Primero pega tu configuración de Firebase');
+          return;
+        }
+        try {
+          const provider = new GoogleAuthProvider();
+          await signInWithPopup(fbAuth, provider);
+          showToast('Sesión iniciada: sincronización automática activa');
+        } catch (e) {
+          console.error('Google Sign-In error:', e);
+          showToast('No se pudo iniciar sesión (verifica dominios autorizados en Firebase)');
+        }
+      },
+
+      async signOutUser() {
+        if (!fbAuth || !currentUser) return;
+        try {
+          detachListeners();
+          await signOut(fbAuth);
+          showToast('Sesión cerrada');
+        } catch (e) {}
+      },
+
+      saveConfigFromModal() {
+        const raw = (document.getElementById('cloudFirebaseConfigInput')?.value || '').trim();
+        if (!raw) { showToast('Pega el JSON de configuración de Firebase'); return; }
+        try {
+          // Permite pegar tanto JSON estricto como el objeto JS copiado desde Firebase Console
+          const normalized = raw
+            .replace(/^\s*(?:const|let|var)\s+\w+\s*=\s*/, '')
+            .replace(/;\s*$/, '')
+            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+            .replace(/'/g, '"');
+          const parsed = JSON.parse(normalized);
+          if (!parsed.apiKey || !parsed.projectId) {
+            showToast('Faltan apiKey o projectId en la configuración');
+            return;
+          }
+          localStorage.setItem(FB_CFG_STORAGE_KEY, JSON.stringify(parsed));
+          showToast('Configuración guardada. Recargando...');
+          setTimeout(() => location.reload(), 700);
+        } catch (e) {
+          showToast('Formato inválido: pega el bloque firebaseConfig');
+        }
+      },
+
+      clearSavedConfig() {
+        localStorage.removeItem(FB_CFG_STORAGE_KEY);
+        showToast('Configuración local eliminada');
+        setTimeout(() => location.reload(), 600);
+      },
+
+      refreshModal() {
+        const inp = document.getElementById('cloudFirebaseConfigInput');
+        const cfg = resolveFirebaseConfig();
+        if (inp && cfg) inp.value = JSON.stringify(cfg, null, 2);
+        if (currentUser) setCloudUi('connected');
+        else if (cfg) setCloudUi('ready');
+        else setCloudUi('unconfigured');
+      }
+    };
+
+    initFirebaseEngine();
   </script>
 </body>
 </html>
