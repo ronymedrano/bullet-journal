@@ -2288,20 +2288,40 @@
 
       if (bType === 'image') {
         const imgSrc = blk.image || '';
+        const imgSize = blk.imageSize || 'md';
+        const sizeClasses = {
+          sm: 'max-w-[240px] max-h-[200px]',
+          md: 'max-w-[440px] max-h-[340px]',
+          lg: 'w-full max-w-full max-h-[540px] object-contain'
+        };
+        const imgClass = sizeClasses[imgSize] || sizeClasses.md;
+        const sizeBtn = (key, label) => `
+          <button type="button" onclick="setPageImageSize('${blk.id}', '${key}')"
+            class="px-2 py-0.5 rounded-md text-[10px] font-medium transition ${imgSize === key ? 'bg-neutral-100 text-neutral-950' : 'text-neutral-400 hover:text-white hover:bg-neutral-800'}">
+            ${label}
+          </button>
+        `;
         return `
           <div class="group my-2.5 rounded-2xl bg-[#191919] border border-neutral-800/80 p-2.5 space-y-2">
-            <div class="relative inline-block max-w-full">
+            <div class="relative ${imgSize === 'lg' ? 'block w-full' : 'inline-block max-w-full'}">
               <img src="${escapeHtml(imgSrc)}" alt="Imagen en hoja"
                 onclick="openImageLightbox(this.src)"
                 onerror="this.alt='No se pudo cargar la imagen'; this.classList.add('p-4','text-xs','text-red-400','bg-[#141414]');"
-                class="max-h-[460px] max-w-full rounded-xl cursor-zoom-in block">
+                class="${imgClass} rounded-xl cursor-zoom-in block transition-all duration-150">
               <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar imagen"
                 class="opacity-0 group-hover:opacity-100 absolute top-2 right-2 w-7 h-7 rounded-full bg-black/80 hover:bg-red-500/80 text-white text-xs flex items-center justify-center transition">✕</button>
             </div>
-            <input type="text" value="${escapeHtml(blk.text || '')}"
-              oninput="updatePageImageCaption('${blk.id}', this.value)"
-              placeholder="Pie de foto (opcional)..."
-              class="w-full bg-transparent text-xs text-neutral-400 placeholder-neutral-600 focus:outline-none px-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <input type="text" value="${escapeHtml(blk.text || '')}"
+                oninput="updatePageImageCaption('${blk.id}', this.value)"
+                placeholder="Pie de foto (opcional)..."
+                class="flex-1 min-w-[140px] bg-transparent text-xs text-neutral-400 placeholder-neutral-600 focus:outline-none px-1">
+              <div class="flex items-center gap-0.5 bg-[#141414] p-0.5 rounded-lg border border-neutral-800/80 shrink-0">
+                ${sizeBtn('sm', 'Pequeño')}
+                ${sizeBtn('md', 'Mediano')}
+                ${sizeBtn('lg', 'Grande')}
+              </div>
+            </div>
           </div>
         `;
       }
@@ -2566,11 +2586,19 @@
       scheduleLocalSave();
     }
 
+    function setPageImageSize(blockId, size) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      blk.imageSize = size;
+      saveState();
+      renderMainBody();
+    }
+
     function isLikelyImageUrl(url) {
       if (!/^https?:\/\/\S+$/i.test(url)) return false;
       if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)(\?.*|#.*)?$/i.test(url)) return true;
       if (/encrypted-tbn\d*\.gstatic\.com\/images/i.test(url)) return true;
-      if (/images\.unsplash\.com|images\.pexels\.com|i\.imgur\.com|pbs\.twimg\.com|googleusercontent\.com|media\.giphy\.com|cdn\.discordapp\.com\/attachments/i.test(url)) return true;
+      if (/(images\.unsplash\.com|images\.pexels\.com|i\.imgur\.com|pbs\.twimg\.com|googleusercontent\.com|media\.giphy\.com|cdn\.discordapp\.com\/attachments)/i.test(url)) return true;
       return false;
     }
 
@@ -2606,18 +2634,19 @@
     function insertImageBlockInPage(pageId, imageSrc, targetBlockId = null) {
       if (!pageId || !imageSrc) return;
       let afterId = targetBlockId;
-      let targetBlk = targetBlockId ? state.entries.find(x => x.id === targetBlockId) : null;
+      const targetBlk = targetBlockId ? state.entries.find(x => x.id === targetBlockId) : null;
 
       if (targetBlk && normalizeBlockType(targetBlk) === 'paragraph' && !(targetBlk.text || '').trim()) {
         targetBlk.type = 'image';
         targetBlk.image = imageSrc;
+        targetBlk.imageSize = 'md';
         targetBlk.text = '';
         targetBlk.html = '';
         afterId = targetBlk.id;
       } else {
         const imgId = uid('blk');
         const imgBlk = {
-          id: imgId, type: 'image', image: imageSrc, status: 'open', text: '', html: '',
+          id: imgId, type: 'image', image: imageSrc, imageSize: 'md', status: 'open', text: '', html: '',
           date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pageId, createdAt: Date.now()
         };
         if (afterId) {
@@ -2630,29 +2659,33 @@
         afterId = imgId;
       }
 
-      const nextParaId = uid('blk');
-      const nextPara = {
-        id: nextParaId, type: 'paragraph', status: 'open', text: '', html: '',
+      const newParaId = uid('blk');
+      const newPara = {
+        id: newParaId, type: 'paragraph', status: 'open', text: '', html: '',
         date: null, collectionId: null, collectionIds: [], urgent: false, parentId: pageId, createdAt: Date.now()
       };
       const imgIdx = state.entries.findIndex(x => x.id === afterId);
-      if (imgIdx !== -1) state.entries.splice(imgIdx + 1, 0, nextPara);
-      else state.entries.push(nextPara);
+      if (imgIdx !== -1) state.entries.splice(imgIdx + 1, 0, newPara);
+      else state.entries.push(newPara);
 
       saveState();
       renderMainBody();
       setTimeout(() => {
-        const el = document.querySelector(`[data-block-id="${nextParaId}"]`);
-        if (el) { el.focus(); keepElementComfortablyVisible(el); }
+        const nextEl = document.querySelector(`[data-block-id="${newParaId}"]`);
+        if (nextEl) {
+          nextEl.focus();
+          keepElementComfortablyVisible(nextEl);
+        }
       }, 20);
     }
 
-    function insertPlainTextFast(plainText) {
+    function insertPlainTextFast(text) {
+      if (!text) return;
       const sel = window.getSelection();
       if (!sel || !sel.rangeCount) return;
       const range = sel.getRangeAt(0);
       range.deleteContents();
-      const textNode = document.createTextNode(plainText);
+      const textNode = document.createTextNode(text);
       range.insertNode(textNode);
       range.setStartAfter(textNode);
       range.collapse(true);
@@ -2660,27 +2693,27 @@
       sel.addRange(range);
     }
 
-    function keepElementComfortablyVisible(el) {
-      if (!el) return;
-      const scroller = document.getElementById('pageBlocksScrollContainer') || document.getElementById('mainScrollContainer');
-      if (!scroller) return;
-      const sRect = scroller.getBoundingClientRect();
-      const eRect = el.getBoundingClientRect();
-      const bottomLimit = sRect.top + sRect.height * 0.72;
-      const topLimit = sRect.top + 32;
-      if (eRect.bottom > bottomLimit) {
-        scroller.scrollBy({ top: eRect.bottom - (sRect.top + sRect.height * 0.55), behavior: 'smooth' });
-      } else if (eRect.top < topLimit) {
-        scroller.scrollBy({ top: eRect.top - (sRect.top + 60), behavior: 'smooth' });
-      }
-    }
-
     function syncPageBlockContent(blockId, el) {
       const blk = state.entries.find(x => x.id === blockId);
       if (!blk || !el) return;
-      blk.text = el.textContent || '';
       blk.html = el.innerHTML;
+      blk.text = el.textContent || '';
       scheduleLocalSave();
+    }
+
+    function keepElementComfortablyVisible(el) {
+      if (!el) return;
+      const container = document.getElementById('pageBlocksScrollContainer') || document.getElementById('mainScrollContainer');
+      if (!container) return;
+      const elRect = el.getBoundingClientRect();
+      const cRect = container.getBoundingClientRect();
+      const topLimit = cRect.top + 36;
+      const bottomLimit = cRect.bottom - 140;
+      if (elRect.bottom > bottomLimit) {
+        container.scrollTop += (elRect.bottom - bottomLimit);
+      } else if (elRect.top < topLimit) {
+        container.scrollTop -= (topLimit - elRect.top);
+      }
     }
 
     function addPageBlock(pageId, type = 'paragraph', text = '', afterBlockId = null, focusNew = true, headingLevel = null) {
@@ -2688,11 +2721,12 @@
       const newEntry = {
         id: newId,
         type,
-        headingLevel: headingLevel || null,
-        tableData: type === 'table' ? createDefaultTableData() : null,
+        headingLevel: type === 'heading' ? (headingLevel || 2) : null,
+        collapsed: false,
         status: 'open',
         text,
         html: escapeHtml(text),
+        tableData: type === 'table' ? createDefaultTableData() : undefined,
         date: null,
         collectionId: null,
         collectionIds: [],
@@ -2709,81 +2743,27 @@
       }
       saveState();
       renderMainBody();
-      if (focusNew) {
+      if (focusNew && type !== 'table' && type !== 'divider') {
         setTimeout(() => {
           const el = document.querySelector(`[data-block-id="${newId}"]`);
-          if (el) { el.focus(); keepElementComfortablyVisible(el); }
+          if (el) {
+            el.focus();
+            keepElementComfortablyVisible(el);
+          }
         }, 15);
-      }
-    }
-
-    function handlePageBlockPaste(event, pageId, blockId) {
-      const cd = event.clipboardData || window.clipboardData;
-      if (!cd) return;
-
-      const items = cd.items;
-      if (items) {
-        for (const item of items) {
-          if (item.type && item.type.startsWith('image/')) {
-            event.preventDefault();
-            event.stopPropagation();
-            const file = item.getAsFile();
-            if (file) {
-              const reader = new FileReader();
-              reader.onload = () => {
-                compressImageDataUrl(reader.result, (finalDataUrl) => {
-                  insertImageBlockInPage(pageId, finalDataUrl, blockId);
-                  showToast('Imagen añadida a la hoja');
-                });
-              };
-              reader.readAsDataURL(file);
-            }
-            return;
-          }
-        }
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-      const plain = cd.getData('text/plain') || '';
-      const trimmed = plain.trim();
-
-      if (isLikelyImageUrl(trimmed)) {
-        insertImageBlockInPage(pageId, trimmed, blockId);
-        showToast('Imagen insertada desde enlace');
-        return;
-      }
-
-      insertPlainTextFast(plain);
-      const el = event.currentTarget;
-      syncPageBlockContent(blockId, el);
-      keepElementComfortablyVisible(el);
-
-      if (/^https?:\/\/\S+$/i.test(trimmed)) {
-        const probe = new Image();
-        probe.onload = () => {
-          const blk = state.entries.find(x => x.id === blockId);
-          if (!blk || blk.deleted) return;
-          if ((blk.text || '').trim() === trimmed) {
-            blk.text = '';
-            blk.html = '';
-            insertImageBlockInPage(pageId, trimmed, blockId);
-            showToast('Enlace reconocido como imagen');
-          }
-        };
-        probe.src = trimmed;
       }
     }
 
     function handlePageBlockInput(event, pageId, blockId) {
       const el = event.currentTarget;
       syncPageBlockContent(blockId, el);
+      keepElementComfortablyVisible(el);
 
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu) return;
 
-      const fullText = el.textContent || '';
-      const tail = fullText.slice(-40);
+      const rawText = el.textContent || '';
+      const tail = rawText.length > 60 ? rawText.slice(-60) : rawText;
       const slashMatch = tail.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*)$/);
       const atMatch = tail.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
 
@@ -2815,24 +2795,68 @@
       menu.classList.add('hidden');
     }
 
+    function handlePageBlockPaste(event, pageId, blockId) {
+      const el = event.currentTarget;
+      const cd = event.clipboardData || window.clipboardData;
+      if (!cd) return;
+
+      if (cd.items) {
+        for (const item of cd.items) {
+          if (item.type && item.type.startsWith('image/')) {
+            event.preventDefault();
+            event.stopPropagation();
+            const file = item.getAsFile();
+            if (file) {
+              const reader = new FileReader();
+              reader.onload = () => {
+                compressImageDataUrl(reader.result, (finalDataUrl) => {
+                  insertImageBlockInPage(pageId, finalDataUrl, blockId);
+                  showToast('Imagen añadida a la hoja');
+                });
+              };
+              reader.readAsDataURL(file);
+            }
+            return;
+          }
+        }
+      }
+
+      event.preventDefault();
+      event.stopPropagation();
+      const plain = cd.getData('text/plain') || '';
+      const trimmed = plain.trim();
+
+      if (isLikelyImageUrl(trimmed)) {
+        insertImageBlockInPage(pageId, trimmed, blockId);
+        showToast('Imagen insertada desde enlace');
+        return;
+      }
+
+      insertPlainTextFast(plain);
+      syncPageBlockContent(blockId, el);
+      keepElementComfortablyVisible(el);
+    }
+
     function positionAndRenderPageSlashMenu(anchorEl) {
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu || !pageEditorSlashItems.length) return;
+      const rect = anchorEl.getBoundingClientRect();
+      const menuHeight = Math.min(288, pageEditorSlashItems.length * 36 + 16);
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openAbove = spaceBelow < menuHeight + 24;
+
+      menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 275))}px`;
+      menu.style.top = openAbove
+        ? `${Math.max(12, rect.top - menuHeight - 8)}px`
+        : `${Math.min(rect.bottom + 6, window.innerHeight - menuHeight - 12)}px`;
+      menu.classList.remove('hidden');
       menu.innerHTML = pageEditorSlashItems.map((item, idx) => `
         <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(${idx})"
           class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition ${idx === pageEditorSlashIndex ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800'}">
-          <span class="w-6 text-center font-bold text-neutral-400">${item.icon}</span>
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">${item.icon}</span>
           <span class="truncate">${escapeHtml(item.label)}</span>
         </button>
       `).join('');
-      menu.classList.remove('hidden');
-
-      const rect = anchorEl.getBoundingClientRect();
-      const menuH = Math.min(menu.offsetHeight || 240, 288);
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const topPos = spaceBelow < menuH + 16 ? Math.max(12, rect.top - menuH - 6) : Math.min(rect.bottom + 6, window.innerHeight - menuH - 12);
-      menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 275))}px`;
-      menu.style.top = `${topPos}px`;
     }
 
     function executePageSlashMenuItem(index) {
@@ -2845,44 +2869,50 @@
       const blk = state.entries.find(x => x.id === item.blockId);
       if (!blk) return;
 
+      const stripSlash = (str) => String(str || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+
+      if (item.kind === 'image') {
+        const cleaned = stripSlash(blk.text);
+        blk.text = cleaned;
+        blk.html = escapeHtml(cleaned);
+        saveState();
+        triggerImageUpload('page', item.pageId, null, null, item.blockId);
+        return;
+      }
+
+      if (item.kind === 'table' || item.kind === 'divider') {
+        const cleaned = stripSlash(blk.text);
+        blk.text = cleaned;
+        blk.html = escapeHtml(cleaned);
+        if (!cleaned) {
+          blk.type = item.kind;
+          if (item.kind === 'table') blk.tableData = createDefaultTableData();
+          saveState();
+          renderMainBody();
+        } else {
+          saveState();
+          addPageBlock(item.pageId, item.kind, '', blk.id, false);
+        }
+        return;
+      }
+
       if (item.kind === 'btype') {
         blk.type = item.type;
         blk.headingLevel = item.headingLevel || null;
-        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
-        blk.text = cleanedText;
-        blk.html = escapeHtml(cleanedText);
+        blk.collapsed = false;
+        const cleaned = stripSlash(blk.text);
+        blk.text = cleaned;
+        blk.html = escapeHtml(cleaned);
         saveState();
         renderMainBody();
         setTimeout(() => {
           const el = document.querySelector(`[data-block-id="${blk.id}"]`);
-          if (el) { el.focus(); keepElementComfortablyVisible(el); }
+          if (el) el.focus();
         }, 15);
-      } else if (item.kind === 'image') {
-        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
-        blk.text = cleanedText;
-        blk.html = escapeHtml(cleanedText);
-        saveState();
-        renderMainBody();
-        triggerImageUpload('page', item.pageId, null, null, blk.id);
-      } else if (item.kind === 'table' || item.kind === 'divider') {
-        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
-        if (!cleanedText) {
-          blk.type = item.kind;
-          if (item.kind === 'table') blk.tableData = createDefaultTableData();
-          blk.text = '';
-          blk.html = '';
-          saveState();
-          renderMainBody();
-        } else {
-          blk.text = cleanedText;
-          blk.html = escapeHtml(cleanedText);
-          addPageBlock(item.pageId, item.kind, '', blk.id, false);
-        }
       } else if (item.kind === 'link_col' || item.kind === 'link_page') {
-        const cleanedText = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
-        const nextText = cleanedText ? `${cleanedText} @${item.name} ` : `@${item.name} `;
-        blk.text = nextText;
-        blk.html = escapeHtml(nextText);
+        const cleaned = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
+        blk.text = cleaned ? `${cleaned} @${item.name} ` : `@${item.name} `;
+        blk.html = escapeHtml(blk.text);
         saveState();
         renderMainBody();
         setTimeout(() => {
@@ -2924,15 +2954,7 @@
         event.preventDefault();
         const curBlk = state.entries.find(x => x.id === blockId);
         const curType = curBlk ? normalizeBlockType(curBlk) : 'paragraph';
-        const continueTypes = ['checkbox', 'bullet', 'numbered'];
-        const nextType = continueTypes.includes(curType) && (curBlk.text || '').trim() ? curType : 'paragraph';
-        if (continueTypes.includes(curType) && !(curBlk.text || '').trim()) {
-          curBlk.type = 'paragraph';
-          saveState();
-          renderMainBody();
-          setTimeout(() => { document.querySelector(`[data-block-id="${blockId}"]`)?.focus(); }, 15);
-          return;
-        }
+        const nextType = ['checkbox', 'bullet', 'numbered'].includes(curType) ? curType : 'paragraph';
         addPageBlock(pageId, nextType, '', blockId, true);
       } else if (event.key === 'Backspace') {
         const el = event.currentTarget;
@@ -2967,8 +2989,7 @@
       pg.collectionId = colId || null;
       pg.collectionIds = colId ? [colId] : [];
       saveState();
-      renderSidebar();
-      renderHeader();
+      renderAll();
     }
 
     function updatePageDate(pageId, dateVal) {
@@ -2976,6 +2997,7 @@
       if (!pg) return;
       pg.date = dateVal || null;
       saveState();
+      renderAll();
     }
 
     /* ==========================================================================
@@ -2993,7 +3015,10 @@
     function handleEntryDragStart(event, id) {
       event.stopPropagation();
       draggedEntryId = id;
-      if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', id); }
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', id);
+      }
     }
 
     function handleEntryDragOver(event, targetId) {
@@ -3084,7 +3109,10 @@
     function handleColDragStart(event, colId) {
       event.stopPropagation();
       draggedColId = colId;
-      if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', colId); }
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', colId);
+      }
     }
 
     function handleColDragOver(event, targetColId) {
@@ -3138,14 +3166,20 @@
       event.currentTarget.classList.add('drag-drop-inside');
     }
 
-    function handleColRootDragLeave(event) { event.currentTarget.classList.remove('drag-drop-inside'); }
+    function handleColRootDragLeave(event) {
+      event.currentTarget.classList.remove('drag-drop-inside');
+    }
 
     function handleColRootDrop(event) {
       event.preventDefault();
       event.currentTarget.classList.remove('drag-drop-inside');
       if (!draggedColId) return;
       const dragged = state.collections.find(c => c.id === draggedColId);
-      if (dragged) { dragged.parentId = null; saveState(); renderAll(); }
+      if (dragged) {
+        dragged.parentId = null;
+        saveState();
+        renderAll();
+      }
       draggedColId = null;
     }
 
@@ -3224,10 +3258,11 @@
 
     function renderMainBody() {
       const body = document.getElementById('mainBody');
-      const prevPageScroller = document.getElementById('pageBlocksScrollContainer');
-      const savedPageScrollTop = (prevPageScroller && currentView === 'page' && lastRenderedPageId === activePageId)
-        ? prevPageScroller.scrollTop
+      const prevPageScrollEl = document.getElementById('pageBlocksScrollContainer');
+      const savedPageScrollTop = (currentView === 'page' && prevPageScrollEl && lastRenderedPageId === activePageId)
+        ? prevPageScrollEl.scrollTop
         : null;
+      lastRenderedPageId = currentView === 'page' ? activePageId : null;
 
       const active = applySearchAndFilters(getActiveEntries().filter(e => !e.parentId));
 
@@ -3367,10 +3402,9 @@
         const pg = state.entries.find(e => e.id === activePageId);
         if (!pg) return;
         body.innerHTML = renderPageEditorView(pg);
-        lastRenderedPageId = activePageId;
         if (savedPageScrollTop !== null) {
-          const nextPageScroller = document.getElementById('pageBlocksScrollContainer');
-          if (nextPageScroller) nextPageScroller.scrollTop = savedPageScrollTop;
+          const nextPageScrollEl = document.getElementById('pageBlocksScrollContainer');
+          if (nextPageScrollEl) nextPageScrollEl.scrollTop = savedPageScrollTop;
         }
       } else if (currentView === 'habits') {
         const refD = habitsMonthDate || new Date();
@@ -3436,7 +3470,9 @@
                       <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-neutral-600">
                         <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
                       </div>
-                      <div class="grid grid-cols-7 gap-1.5">${cellsHtml}</div>
+                      <div class="grid grid-cols-7 gap-1.5">
+                        ${cellsHtml}
+                      </div>
                     </div>
                   `;
                 }).join('')}
@@ -3464,7 +3500,7 @@
           <div class="max-w-3xl space-y-2">
             ${deleted.length ? deleted.map(e => `
               <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
-                <span class="text-neutral-300 truncate">${escapeHtml(e.text || (e.image ? 'Imagen' : 'Elemento'))}</span>
+                <span class="text-neutral-300 truncate">${escapeHtml(e.text)}</span>
                 <div class="flex items-center gap-2">
                   <button onclick="restoreDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-neutral-200">Restaurar</button>
                   <button onclick="purgeDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
@@ -3487,10 +3523,7 @@
       if (!pg) return;
       pg[field] = val;
       scheduleLocalSave();
-      if (field === 'text') {
-        const hTitle = document.getElementById('headerTitle');
-        if (hTitle) hTitle.textContent = val || 'Sin título';
-      }
+      if (field === 'text') renderHeader();
     }
 
     function addHabit() {
@@ -3708,16 +3741,18 @@
       const items = event.clipboardData && event.clipboardData.items;
       if (!items) return;
       for (const item of items) {
-        if (item.type.startsWith('image/')) {
+        if (item.type && item.type.startsWith('image/')) {
           event.preventDefault();
           const file = item.getAsFile();
-          const reader = new FileReader();
-          reader.onload = () => {
-            compressImageDataUrl(reader.result, (finalDataUrl) => {
-              insertImageEntryDirectly(finalDataUrl, defaultDate || null, defaultColId || null);
-            });
-          };
-          reader.readAsDataURL(file);
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = () => {
+              compressImageDataUrl(reader.result, (finalDataUrl) => {
+                insertImageEntryDirectly(finalDataUrl, defaultDate || null, defaultColId || null);
+              });
+            };
+            reader.readAsDataURL(file);
+          }
           return;
         }
       }
