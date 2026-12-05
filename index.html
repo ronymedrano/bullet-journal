@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
-<head>
+<html lang="es" class="dark"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Bullet Journal + Anytype App</title>
@@ -8,11 +7,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://apis.google.com/js/api.js" async defer></script>
+  <script src="https://accounts.google.com/gsi/client" async="" defer=""></script>
+  <script src="https://apis.google.com/js/api.js" async="" defer=""></script>
   <style>
     * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
-    html, body { background-color: #111111; color: #f5f5f5; overflow-x: hidden; margin: 0; padding: 0; }
+    html, body {
+      background-color: #111111;
+      color: #f5f5f5;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+      color-scheme: dark;
+    }
+    input[type="date"],
+    input[type="time"],
+    select {
+      color-scheme: dark;
+    }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: #262626; border-radius: 9999px; }
@@ -28,8 +39,22 @@
     .drag-drop-before { border-top: 2px solid #ffffff !important; }
     .drag-drop-after { border-bottom: 2px solid #ffffff !important; }
     .drag-drop-inside { background-color: rgba(38, 38, 38, 0.88) !important; }
+    .page-table td {
+      border: 1px solid #2b2b2b;
+      padding: 8px 10px;
+      min-width: 90px;
+      vertical-align: top;
+      outline: none;
+    }
+    .page-table td:focus {
+      background-color: rgba(255, 255, 255, 0.04);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+    .page-table td.active-cell {
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.65);
+    }
   </style>
-</head>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.left-0{left:0px}.right-0{right:0px}.right-4{right:1rem}.top-0{top:0px}.top-4{top:1rem}.bottom-full{bottom:100%}.left-3{left:0.75rem}.top-\[68px\]{top:68px}.z-20{z-index:20}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.z-10{z-index:10}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.mx-0\.5{margin-left:0.125rem;margin-right:0.125rem}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.ml-2{margin-left:0.5rem}.ml-auto{margin-left:auto}.mr-1{margin-right:0.25rem}.mt-2{margin-top:0.5rem}.mb-1\.5{margin-bottom:0.375rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-2{height:0.5rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[100dvh\]{height:100dvh}.h-fit{height:-moz-fit-content;height:fit-content}.h-2\.5{height:0.625rem}.max-h-40{max-height:10rem}.max-h-\[88vh\]{max-height:88vh}.max-h-\[90dvh\]{max-height:90dvh}.max-h-\[90vh\]{max-height:90vh}.max-h-72{max-height:18rem}.min-h-0{min-height:0px}.min-h-screen{min-height:100vh}.min-h-\[340px\]{min-height:340px}.w-10{width:2.5rem}.w-2{width:0.5rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-7{width:1.75rem}.w-72{width:18rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-full{width:100%}.w-1\.5{width:0.375rem}.w-64{width:16rem}.w-2\.5{width:0.625rem}.w-px{width:1px}.min-w-0{min-width:0px}.min-w-\[48px\]{min-width:48px}.max-w-4xl{max-width:56rem}.max-w-6xl{max-width:72rem}.max-w-\[200px\]{max-width:200px}.max-w-\[90px\]{max-width:90px}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.max-w-3xl{max-width:48rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-full{--tw-translate-x:-100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-default{cursor:default}.cursor-pointer{cursor:pointer}.cursor-zoom-out{cursor:zoom-out}.cursor-grab{cursor:grab}.select-none{-webkit-user-select:none;user-select:none}.resize-none{resize:none}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.grid-cols-7{grid-template-columns:repeat(7, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.space-y-0\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.125rem * var(--tw-space-y-reverse))}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.break-words{overflow-wrap:break-word}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.rounded-sm{border-radius:0.125rem}.border{border-width:1px}.border-neutral-700{--tw-border-opacity:1;border-color:rgb(64 64 64 / var(--tw-border-opacity, 1))}.border-neutral-800{--tw-border-opacity:1;border-color:rgb(38 38 38 / var(--tw-border-opacity, 1))}.border-neutral-800\/80{border-color:rgb(38 38 38 / 0.8)}.bg-\[\#111111\]{--tw-bg-opacity:1;background-color:rgb(17 17 17 / var(--tw-bg-opacity, 1))}.bg-\[\#111111\]\/95{background-color:rgb(17 17 17 / 0.95)}.bg-\[\#121212\]{--tw-bg-opacity:1;background-color:rgb(18 18 18 / var(--tw-bg-opacity, 1))}.bg-\[\#131313\]{--tw-bg-opacity:1;background-color:rgb(19 19 19 / var(--tw-bg-opacity, 1))}.bg-\[\#141414\]{--tw-bg-opacity:1;background-color:rgb(20 20 20 / var(--tw-bg-opacity, 1))}.bg-\[\#151515\]{--tw-bg-opacity:1;background-color:rgb(21 21 21 / var(--tw-bg-opacity, 1))}.bg-\[\#161616\]{--tw-bg-opacity:1;background-color:rgb(22 22 22 / var(--tw-bg-opacity, 1))}.bg-\[\#181818\]{--tw-bg-opacity:1;background-color:rgb(24 24 24 / var(--tw-bg-opacity, 1))}.bg-\[\#1a1a1a\]{--tw-bg-opacity:1;background-color:rgb(26 26 26 / var(--tw-bg-opacity, 1))}.bg-\[\#1b1b1b\]{--tw-bg-opacity:1;background-color:rgb(27 27 27 / var(--tw-bg-opacity, 1))}.bg-\[\#1c1c1c\]\/95{background-color:rgb(28 28 28 / 0.95)}.bg-\[\#1d1d1d\]{--tw-bg-opacity:1;background-color:rgb(29 29 29 / var(--tw-bg-opacity, 1))}.bg-\[\#222222\]{--tw-bg-opacity:1;background-color:rgb(34 34 34 / var(--tw-bg-opacity, 1))}.bg-\[\#242424\]{--tw-bg-opacity:1;background-color:rgb(36 36 36 / var(--tw-bg-opacity, 1))}.bg-black\/75{background-color:rgb(0 0 0 / 0.75)}.bg-black\/80{background-color:rgb(0 0 0 / 0.8)}.bg-black\/90{background-color:rgb(0 0 0 / 0.9)}.bg-neutral-100{--tw-bg-opacity:1;background-color:rgb(245 245 245 / var(--tw-bg-opacity, 1))}.bg-neutral-200{--tw-bg-opacity:1;background-color:rgb(229 229 229 / var(--tw-bg-opacity, 1))}.bg-neutral-300{--tw-bg-opacity:1;background-color:rgb(212 212 212 / var(--tw-bg-opacity, 1))}.bg-neutral-600{--tw-bg-opacity:1;background-color:rgb(82 82 82 / var(--tw-bg-opacity, 1))}.bg-neutral-800{--tw-bg-opacity:1;background-color:rgb(38 38 38 / var(--tw-bg-opacity, 1))}.bg-neutral-900{--tw-bg-opacity:1;background-color:rgb(23 23 23 / var(--tw-bg-opacity, 1))}.bg-neutral-900\/90{background-color:rgb(23 23 23 / 0.9)}.bg-red-500\/15{background-color:rgb(239 68 68 / 0.15)}.bg-\[\#1e1e1e\]{--tw-bg-opacity:1;background-color:rgb(30 30 30 / var(--tw-bg-opacity, 1))}.bg-\[\#1f1f1f\]{--tw-bg-opacity:1;background-color:rgb(31 31 31 / var(--tw-bg-opacity, 1))}.bg-transparent{background-color:transparent}.bg-neutral-700{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.bg-sky-500\/20{background-color:rgb(14 165 233 / 0.2)}.bg-\[\#181818\]\/95{background-color:rgb(24 24 24 / 0.95)}.object-contain{object-fit:contain}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.pb-28{padding-bottom:7rem}.pb-\[max\(0\.75rem\2c env\(safe-area-inset-bottom\)\)\]{padding-bottom:max(0.75rem,env(safe-area-inset-bottom))}.pr-1{padding-right:0.25rem}.pt-0\.5{padding-top:0.125rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.pb-1{padding-bottom:0.25rem}.pb-\[48vh\]{padding-bottom:48vh}.pt-1\.5{padding-top:0.375rem}.text-left{text-align:left}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-2xl{font-size:1.5rem;line-height:2rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-neutral-100{--tw-text-opacity:1;color:rgb(245 245 245 / var(--tw-text-opacity, 1))}.text-neutral-200{--tw-text-opacity:1;color:rgb(229 229 229 / var(--tw-text-opacity, 1))}.text-neutral-300{--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}.text-neutral-400{--tw-text-opacity:1;color:rgb(163 163 163 / var(--tw-text-opacity, 1))}.text-neutral-500{--tw-text-opacity:1;color:rgb(115 115 115 / var(--tw-text-opacity, 1))}.text-neutral-900{--tw-text-opacity:1;color:rgb(23 23 23 / var(--tw-text-opacity, 1))}.text-neutral-950{--tw-text-opacity:1;color:rgb(10 10 10 / var(--tw-text-opacity, 1))}.text-red-400{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.text-sky-400{--tw-text-opacity:1;color:rgb(56 189 248 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-neutral-600{--tw-text-opacity:1;color:rgb(82 82 82 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}.line-through{-webkit-text-decoration-line:line-through;text-decoration-line:line-through}.placeholder-neutral-500::placeholder{--tw-placeholder-opacity:1;color:rgb(115 115 115 / var(--tw-placeholder-opacity, 1))}.placeholder-neutral-600::placeholder{--tw-placeholder-opacity:1;color:rgb(82 82 82 / var(--tw-placeholder-opacity, 1))}.opacity-0{opacity:0}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.ease-out{transition-timing-function:cubic-bezier(0, 0, 0.2, 1)}.selection\:bg-neutral-700 *::selection{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.selection\:text-white *::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.selection\:bg-neutral-700::selection{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.selection\:text-white::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-neutral-700:hover{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.hover\:bg-neutral-800:hover{--tw-bg-opacity:1;background-color:rgb(38 38 38 / var(--tw-bg-opacity, 1))}.hover\:bg-neutral-800\/70:hover{background-color:rgb(38 38 38 / 0.7)}.hover\:bg-neutral-800\/80:hover{background-color:rgb(38 38 38 / 0.8)}.hover\:bg-red-500\/10:hover{background-color:rgb(239 68 68 / 0.1)}.hover\:bg-red-500\/25:hover{background-color:rgb(239 68 68 / 0.25)}.hover\:bg-white:hover{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.hover\:bg-neutral-800\/60:hover{background-color:rgb(38 38 38 / 0.6)}.hover\:bg-\[\#191919\]:hover{--tw-bg-opacity:1;background-color:rgb(25 25 25 / var(--tw-bg-opacity, 1))}.hover\:bg-\[\#1b1b1b\]\/60:hover{background-color:rgb(27 27 27 / 0.6)}.hover\:text-neutral-200:hover{--tw-text-opacity:1;color:rgb(229 229 229 / var(--tw-text-opacity, 1))}.hover\:text-red-400:hover{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:text-amber-400:hover{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.hover\:text-neutral-300:hover{--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}.hover\:text-neutral-400:hover{--tw-text-opacity:1;color:rgb(163 163 163 / var(--tw-text-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:opacity-100{opacity:1}@media (min-width: 640px){.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:gap-2{gap:0.5rem}.sm\:p-6{padding:1.5rem}.sm\:p-8{padding:2rem}.sm\:px-8{padding-left:2rem;padding-right:2rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}}@media (min-width: 1024px){.lg\:sticky{position:sticky}.lg\:left-72{left:18rem}.lg\:col-span-2{grid-column:span 2 / span 2}.lg\:flex{display:flex}.lg\:hidden{display:none}.lg\:translate-x-0{--tw-translate-x:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.lg\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}}</style><style id="googleidentityservice_button_styles">.qJTHM{-moz-user-select:none;-webkit-user-select:none;-ms-user-select:none;color:#202124;direction:ltr;-webkit-touch-callout:none;font-family:Roboto-Regular,arial,sans-serif;-webkit-font-smoothing:antialiased;font-weight:400;margin:0;overflow:hidden;-webkit-text-size-adjust:100%}.ynRLnc{left:-9999px;position:absolute;top:-9999px}.L6cTce{display:none}.bltWBb{overflow-wrap:break-word;word-break:break-word}.hSRGPd{color:#1a73e8;cursor:pointer;font-weight:500;text-decoration:none}.Bz112c-W3lGp{height:16px;width:16px}.Bz112c-E3DyYd{height:20px;width:20px}.Bz112c-r9oPif{height:24px;width:24px}.Bz112c-u2z5K{height:36px;width:36px}.Bz112c-uaxL4e{border-radius:10px}.LgbsSe-Bz112c{display:block}.S9gUrf-YoZ4jf{border:none;margin:0;padding:0}.S9gUrf-YoZ4jf *{border:none;margin:0;padding:0}.fFW7wc-ibnC6b>.aZ2wEe>div{border-color:#4285f4}.P1ekSe-ZMv3u{transition:height .2s linear}.P1ekSe-ZMv3u>div:first-child{background-color:#1a73e8!important;transition:width .3s linear}.P1ekSe-ZMv3u>div:nth-child(2){background-image:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.7)),linear-gradient(90deg,#1a73e8,#1a73e8)!important}.P1ekSe-ZMv3u>div:nth-child(3){background-image:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.7)),linear-gradient(90deg,#1a73e8,#1a73e8)!important}.haAclf{display:inline-block}.nsm7Bb-HzV7m-LgbsSe{border-radius:4px;box-sizing:border-box;transition:background-color .218s,border-color .218s;-moz-user-select:none;-webkit-user-select:none;-ms-user-select:none;-webkit-appearance:none;background-color:#fff;background-image:none;border:1px solid #dadce0;color:#3c4043;cursor:pointer;font-family:Google Sans,arial,sans-serif;font-size:.875rem;height:40px;letter-spacing:.25px;outline:none;overflow:hidden;padding:0 12px;position:relative;text-align:center;vertical-align:middle;white-space:nowrap;width:auto}.nsm7Bb-HzV7m-LgbsSe.TzA9Ye-LgbsSe{font-size:14px}@media screen and (-ms-high-contrast:active){.nsm7Bb-HzV7m-LgbsSe{border:2px solid windowText;color:windowText}}@media screen and (preferes-contrast:more){.nsm7Bb-HzV7m-LgbsSe{color:#000}}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe{font-size:.875rem;height:32px;letter-spacing:.25px;padding:0 10px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe.TzA9Ye-LgbsSe{font-size:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe{font-size:.6875rem;height:20px;letter-spacing:.3px;padding:0 8px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe.TzA9Ye-LgbsSe{font-size:11px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe{padding:0;width:40px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.pSzOP-SxQuSe{width:32px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.purZT-SxQuSe{width:20px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK{border-radius:20px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK.pSzOP-SxQuSe{border-radius:16px}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK.purZT-SxQuSe{border-radius:10px}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc{border:1px solid #8e918f;background-color:#131314;color:#e3e3e3}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc{border:none;color:#fff}.nsm7Bb-HzV7m-LgbsSe.MFS4be-v3pZbf-Ia7Qfc{background-color:#1a73e8}.nsm7Bb-HzV7m-LgbsSe.MFS4be-JaPV2b-Ia7Qfc{background-color:#202124;color:#e8eaed}@media screen and (prefers-contrast:more){.nsm7Bb-HzV7m-LgbsSe.MFS4be-JaPV2b-Ia7Qfc{color:#fff}}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:18px;margin-right:8px;min-width:18px;width:18px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:14px;min-width:14px;width:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{height:10px;min-width:10px;width:10px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin-left:8px;margin-right:-4px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin:0;padding:10px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{padding:8px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c{padding:4px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-top-left-radius:3px;border-bottom-left-radius:3px;display:flex;justify-content:center;align-items:center;background-color:#fff;height:36px;margin-left:-10px;margin-right:12px;min-width:36px;width:36px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf .nsm7Bb-HzV7m-LgbsSe-Bz112c,.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf .nsm7Bb-HzV7m-LgbsSe-Bz112c{margin:0;padding:0}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{height:28px;margin-left:-8px;margin-right:10px;min-width:28px;width:28px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{height:16px;margin-left:-6px;margin-right:8px;min-width:16px;width:16px}.nsm7Bb-HzV7m-LgbsSe.Bz112c-LgbsSe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:3px;margin-left:2px;margin-right:0;padding:0}.nsm7Bb-HzV7m-LgbsSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:18px}.nsm7Bb-HzV7m-LgbsSe.pSzOP-SxQuSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:14px}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:8px}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-bN97Pc-sM5MNb{display:flex;align-items:center;flex-direction:row;justify-content:space-between;flex-wrap:nowrap;height:100%;position:relative;width:100%}.nsm7Bb-HzV7m-LgbsSe .oXtfBe-l4eHX{justify-content:center}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-BPrWId{flex-grow:1;font-family:Google Sans,arial,sans-serif;font-weight:500;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.nsm7Bb-HzV7m-LgbsSe.purZT-SxQuSe .nsm7Bb-HzV7m-LgbsSe-BPrWId{font-weight:300}.nsm7Bb-HzV7m-LgbsSe .oXtfBe-l4eHX .nsm7Bb-HzV7m-LgbsSe-BPrWId{flex-grow:0}.nsm7Bb-HzV7m-LgbsSe .nsm7Bb-HzV7m-LgbsSe-MJoBVe{transition:background-color .218s;bottom:0;left:0;position:absolute;right:0;top:0}.nsm7Bb-HzV7m-LgbsSe:focus,.nsm7Bb-HzV7m-LgbsSe:hover{box-shadow:none;border-color:rgb(210,227,252);outline:none}.nsm7Bb-HzV7m-LgbsSe:focus-within{outline:2px solid #00639b;border-color:transparent}.nsm7Bb-HzV7m-LgbsSe:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(66,133,244,.08)}.nsm7Bb-HzV7m-LgbsSe:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(66,133,244,.1)}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.08)}.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe.i5vt6e-to915-Ia7Qfc:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.12)}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:hover .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.24)}.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:active .nsm7Bb-HzV7m-LgbsSe-MJoBVe,.nsm7Bb-HzV7m-LgbsSe.MFS4be-Ia7Qfc:focus .nsm7Bb-HzV7m-LgbsSe-MJoBVe{background:rgba(255,255,255,.32)}.nsm7Bb-HzV7m-LgbsSe .n1UuX-DkfjY{border-radius:50%;display:flex;height:20px;margin-left:-4px;margin-right:8px;min-width:20px;width:20px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId{font-family:Roboto;font-size:12px;text-align:left}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff .fmcmS,.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .ssJRIf{overflow:hidden;text-overflow:ellipsis}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{display:flex;align-items:center;color:#5f6368;fill:#5f6368;font-size:11px;font-weight:400}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.i5vt6e-to915-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#c4c7c5;fill:#c4c7c5}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.MFS4be-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#e8eaed;fill:#e8eaed}@media screen and (prefers-contrast:more){.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff,.nsm7Bb-HzV7m-LgbsSe.jVeSEe.MFS4be-Ia7Qfc .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff{color:#000;fill:#000}}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-BPrWId .K4efff .Bz112c{height:18px;margin:-3px -3px -3px 2px;min-width:18px;width:18px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-top-left-radius:0;border-bottom-left-radius:0;border-top-right-radius:3px;border-bottom-right-radius:3px;margin-left:12px;margin-right:-10px}.nsm7Bb-HzV7m-LgbsSe.jVeSEe.JGcpL-RbRzK .nsm7Bb-HzV7m-LgbsSe-Bz112c-haAclf{border-radius:18px}.L5Fo6c-sM5MNb{border:0;display:block;left:0;position:relative;top:0}.L5Fo6c-bF1uUb{border-radius:4px;bottom:0;cursor:pointer;left:0;position:absolute;right:0;top:0}.L5Fo6c-bF1uUb:focus{border:none;outline:none}sentinel{}</style><style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0, 0, 0, 0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-4{bottom:1rem}.left-0{left:0px}.right-0{right:0px}.right-4{right:1rem}.top-0{top:0px}.top-4{top:1rem}.top-\[68px\]{top:68px}.bottom-full{bottom:100%}.left-3{left:0.75rem}.z-10{z-index:10}.z-20{z-index:20}.z-30{z-index:30}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-0\.5{margin-left:0.125rem;margin-right:0.125rem}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.ml-2{margin-left:0.5rem}.ml-auto{margin-left:auto}.mr-1{margin-right:0.25rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mb-1\.5{margin-bottom:0.375rem}.mt-0\.5{margin-top:0.125rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-2{height:0.5rem}.h-2\.5{height:0.625rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-7{height:1.75rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[100dvh\]{height:100dvh}.h-fit{height:-moz-fit-content;height:fit-content}.max-h-40{max-height:10rem}.max-h-72{max-height:18rem}.max-h-\[88vh\]{max-height:88vh}.max-h-\[90dvh\]{max-height:90dvh}.max-h-\[90vh\]{max-height:90vh}.min-h-0{min-height:0px}.min-h-\[340px\]{min-height:340px}.min-h-screen{min-height:100vh}.w-1\.5{width:0.375rem}.w-10{width:2.5rem}.w-2{width:0.5rem}.w-2\.5{width:0.625rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-64{width:16rem}.w-7{width:1.75rem}.w-72{width:18rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-full{width:100%}.w-px{width:1px}.min-w-0{min-width:0px}.min-w-\[48px\]{min-width:48px}.max-w-3xl{max-width:48rem}.max-w-4xl{max-width:56rem}.max-w-6xl{max-width:72rem}.max-w-\[200px\]{max-width:200px}.max-w-\[90px\]{max-width:90px}.max-w-full{max-width:100%}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-full{--tw-translate-x:-100%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-default{cursor:default}.cursor-grab{cursor:grab}.cursor-pointer{cursor:pointer}.cursor-zoom-out{cursor:zoom-out}.select-none{-webkit-user-select:none;user-select:none}.resize-none{resize:none}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.grid-cols-7{grid-template-columns:repeat(7, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.space-y-0\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.125rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.125rem * var(--tw-space-y-reverse))}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre-wrap{white-space:pre-wrap}.break-words{overflow-wrap:break-word}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-sm{border-radius:0.125rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-neutral-700{--tw-border-opacity:1;border-color:rgb(64 64 64 / var(--tw-border-opacity, 1))}.border-neutral-800{--tw-border-opacity:1;border-color:rgb(38 38 38 / var(--tw-border-opacity, 1))}.border-neutral-800\/80{border-color:rgb(38 38 38 / 0.8)}.bg-\[\#111111\]{--tw-bg-opacity:1;background-color:rgb(17 17 17 / var(--tw-bg-opacity, 1))}.bg-\[\#111111\]\/95{background-color:rgb(17 17 17 / 0.95)}.bg-\[\#121212\]{--tw-bg-opacity:1;background-color:rgb(18 18 18 / var(--tw-bg-opacity, 1))}.bg-\[\#131313\]{--tw-bg-opacity:1;background-color:rgb(19 19 19 / var(--tw-bg-opacity, 1))}.bg-\[\#141414\]{--tw-bg-opacity:1;background-color:rgb(20 20 20 / var(--tw-bg-opacity, 1))}.bg-\[\#151515\]{--tw-bg-opacity:1;background-color:rgb(21 21 21 / var(--tw-bg-opacity, 1))}.bg-\[\#161616\]{--tw-bg-opacity:1;background-color:rgb(22 22 22 / var(--tw-bg-opacity, 1))}.bg-\[\#181818\]{--tw-bg-opacity:1;background-color:rgb(24 24 24 / var(--tw-bg-opacity, 1))}.bg-\[\#181818\]\/95{background-color:rgb(24 24 24 / 0.95)}.bg-\[\#1a1a1a\]{--tw-bg-opacity:1;background-color:rgb(26 26 26 / var(--tw-bg-opacity, 1))}.bg-\[\#1b1b1b\]{--tw-bg-opacity:1;background-color:rgb(27 27 27 / var(--tw-bg-opacity, 1))}.bg-\[\#1c1c1c\]\/95{background-color:rgb(28 28 28 / 0.95)}.bg-\[\#1d1d1d\]{--tw-bg-opacity:1;background-color:rgb(29 29 29 / var(--tw-bg-opacity, 1))}.bg-\[\#1f1f1f\]{--tw-bg-opacity:1;background-color:rgb(31 31 31 / var(--tw-bg-opacity, 1))}.bg-\[\#222222\]{--tw-bg-opacity:1;background-color:rgb(34 34 34 / var(--tw-bg-opacity, 1))}.bg-\[\#242424\]{--tw-bg-opacity:1;background-color:rgb(36 36 36 / var(--tw-bg-opacity, 1))}.bg-black\/75{background-color:rgb(0 0 0 / 0.75)}.bg-black\/80{background-color:rgb(0 0 0 / 0.8)}.bg-black\/90{background-color:rgb(0 0 0 / 0.9)}.bg-neutral-100{--tw-bg-opacity:1;background-color:rgb(245 245 245 / var(--tw-bg-opacity, 1))}.bg-neutral-200{--tw-bg-opacity:1;background-color:rgb(229 229 229 / var(--tw-bg-opacity, 1))}.bg-neutral-300{--tw-bg-opacity:1;background-color:rgb(212 212 212 / var(--tw-bg-opacity, 1))}.bg-neutral-600{--tw-bg-opacity:1;background-color:rgb(82 82 82 / var(--tw-bg-opacity, 1))}.bg-neutral-700{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.bg-neutral-800{--tw-bg-opacity:1;background-color:rgb(38 38 38 / var(--tw-bg-opacity, 1))}.bg-neutral-900{--tw-bg-opacity:1;background-color:rgb(23 23 23 / var(--tw-bg-opacity, 1))}.bg-neutral-900\/90{background-color:rgb(23 23 23 / 0.9)}.bg-red-500\/15{background-color:rgb(239 68 68 / 0.15)}.bg-transparent{background-color:transparent}.bg-\[\#1e1e1e\]{--tw-bg-opacity:1;background-color:rgb(30 30 30 / var(--tw-bg-opacity, 1))}.bg-sky-500\/20{background-color:rgb(14 165 233 / 0.2)}.object-contain{object-fit:contain}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-1{padding-bottom:0.25rem}.pb-28{padding-bottom:7rem}.pb-\[48vh\]{padding-bottom:48vh}.pb-\[max\(0\.75rem\2c env\(safe-area-inset-bottom\)\)\]{padding-bottom:max(0.75rem,env(safe-area-inset-bottom))}.pr-1{padding-right:0.25rem}.pt-0\.5{padding-top:0.125rem}.pt-1{padding-top:0.25rem}.pt-1\.5{padding-top:0.375rem}.pt-2{padding-top:0.5rem}.pt-3{padding-top:0.75rem}.text-left{text-align:left}.text-center{text-align:center}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.italic{font-style:italic}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-0.025em}.tracking-wider{letter-spacing:0.05em}.text-neutral-100{--tw-text-opacity:1;color:rgb(245 245 245 / var(--tw-text-opacity, 1))}.text-neutral-200{--tw-text-opacity:1;color:rgb(229 229 229 / var(--tw-text-opacity, 1))}.text-neutral-300{--tw-text-opacity:1;color:rgb(212 212 212 / var(--tw-text-opacity, 1))}.text-neutral-400{--tw-text-opacity:1;color:rgb(163 163 163 / var(--tw-text-opacity, 1))}.text-neutral-500{--tw-text-opacity:1;color:rgb(115 115 115 / var(--tw-text-opacity, 1))}.text-neutral-600{--tw-text-opacity:1;color:rgb(82 82 82 / var(--tw-text-opacity, 1))}.text-neutral-900{--tw-text-opacity:1;color:rgb(23 23 23 / var(--tw-text-opacity, 1))}.text-neutral-950{--tw-text-opacity:1;color:rgb(10 10 10 / var(--tw-text-opacity, 1))}.text-red-400{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.text-sky-400{--tw-text-opacity:1;color:rgb(56 189 248 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-sky-300{--tw-text-opacity:1;color:rgb(125 211 252 / var(--tw-text-opacity, 1))}.underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}.line-through{-webkit-text-decoration-line:line-through;text-decoration-line:line-through}.placeholder-neutral-500::placeholder{--tw-placeholder-opacity:1;color:rgb(115 115 115 / var(--tw-placeholder-opacity, 1))}.placeholder-neutral-600::placeholder{--tw-placeholder-opacity:1;color:rgb(82 82 82 / var(--tw-placeholder-opacity, 1))}.opacity-0{opacity:0}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.ease-out{transition-timing-function:cubic-bezier(0, 0, 0.2, 1)}.selection\:bg-neutral-700 *::selection{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.selection\:text-white *::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.selection\:bg-neutral-700::selection{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.selection\:text-white::selection{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:bg-\[\#1b1b1b\]\/60:hover{background-color:rgb(27 27 27 / 0.6)}.hover\:bg-neutral-700:hover{--tw-bg-opacity:1;background-color:rgb(64 64 64 / var(--tw-bg-opacity, 1))}.hover\:bg-neutral-800:hover{--tw-bg-opacity:1;background-color:rgb(38 38 38 / var(--tw-bg-opacity, 1))}.hover\:bg-neutral-800\/60:hover{background-color:rgb(38 38 38 / 0.6)}.hover\:bg-neutral-800\/70:hover{background-color:rgb(38 38 38 / 0.7)}.hover\:bg-neutral-800\/80:hover{background-color:rgb(38 38 38 / 0.8)}.hover\:bg-red-500\/10:hover{background-color:rgb(239 68 68 / 0.1)}.hover\:bg-red-500\/25:hover{background-color:rgb(239 68 68 / 0.25)}.hover\:bg-white:hover{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.hover\:text-neutral-200:hover{--tw-text-opacity:1;color:rgb(229 229 229 / var(--tw-text-opacity, 1))}.hover\:text-neutral-400:hover{--tw-text-opacity:1;color:rgb(163 163 163 / var(--tw-text-opacity, 1))}.hover\:text-red-400:hover{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-95:active{--tw-scale-x:.95;--tw-scale-y:.95;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.group:hover .group-hover\:opacity-100{opacity:1}@media (min-width: 640px){.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:gap-2{gap:0.5rem}.sm\:p-6{padding:1.5rem}.sm\:p-8{padding:2rem}.sm\:px-8{padding-left:2rem;padding-right:2rem}.sm\:text-2xl{font-size:1.5rem;line-height:2rem}.sm\:text-3xl{font-size:1.875rem;line-height:2.25rem}}@media (min-width: 1024px){.lg\:sticky{position:sticky}.lg\:left-72{left:18rem}.lg\:col-span-2{grid-column:span 2 / span 2}.lg\:flex{display:flex}.lg\:hidden{display:none}.lg\:translate-x-0{--tw-translate-x:0px;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.lg\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}}</style></head>
 <body class="bg-[#111111] text-neutral-100 min-h-screen flex selection:bg-neutral-700 selection:text-white">
   <!-- Backdrop móvil para el menú lateral -->
   <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/75 z-30 hidden lg:hidden transition-opacity"></div>
@@ -83,18 +108,47 @@
 
       <!-- COLECCIONES -->
       <div>
-        <div ondragover="handleColRootDragOver(event)" ondragleave="handleColRootDragLeave(event)" ondrop="handleColRootDrop(event)"
-          class="px-3 mb-2 flex items-center justify-between rounded-lg transition">
+        <div ondragover="handleColRootDragOver(event)" ondragleave="handleColRootDragLeave(event)" ondrop="handleColRootDrop(event)" class="px-3 mb-2 flex items-center justify-between rounded-lg transition">
           <span class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Colecciones</span>
           <button onclick="openCollectionModal()" title="Nueva colección" class="w-6 h-6 rounded-lg flex items-center justify-center text-neutral-400 hover:text-white hover:bg-neutral-800 transition text-base leading-none">+</button>
         </div>
-        <div id="collectionsTree" class="space-y-0.5"></div>
+        <div id="collectionsTree" class="space-y-0.5">
+            <div style="padding-left:0px">
+              <div draggable="true" ondragstart="handleColDragStart(event, 'col_diario')" ondragover="handleColDragOver(event, 'col_diario')" ondragleave="handleColDragLeave(event)" ondrop="handleColDrop(event, 'col_diario')" ondragend="handleColDragEnd()" class="group flex items-center justify-between px-2.5 py-2 rounded-xl text-sm transition cursor-pointer text-neutral-300 hover:bg-neutral-800/60" onclick="navigate('collection', 'col_diario')">
+                <span class="flex items-center gap-1 min-w-0">
+                  <span class="opacity-0 group-hover:opacity-100 text-[10px] text-neutral-600 cursor-grab shrink-0">⋮⋮</span>
+                  <span class="w-1.5 shrink-0"></span>
+                  <span class="truncate">Diario</span>
+                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="event.stopPropagation(); openCollectionModal('col_diario')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1">✎</button>
+                  <span class="text-xs text-neutral-500">0</span>
+                </div>
+              </div>
+              
+            </div>
+          
+            <div style="padding-left:0px">
+              <div draggable="true" ondragstart="handleColDragStart(event, 'col_urgentes')" ondragover="handleColDragOver(event, 'col_urgentes')" ondragleave="handleColDragLeave(event)" ondrop="handleColDrop(event, 'col_urgentes')" ondragend="handleColDragEnd()" class="group flex items-center justify-between px-2.5 py-2 rounded-xl text-sm transition cursor-pointer text-neutral-300 hover:bg-neutral-800/60" onclick="navigate('collection', 'col_urgentes')">
+                <span class="flex items-center gap-1 min-w-0">
+                  <span class="opacity-0 group-hover:opacity-100 text-[10px] text-neutral-600 cursor-grab shrink-0">⋮⋮</span>
+                  <span class="w-1.5 shrink-0"></span>
+                  <span class="truncate">Urgentes</span>
+                </span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="event.stopPropagation(); openCollectionModal('col_urgentes')" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-500 hover:text-white px-1">✎</button>
+                  <span class="text-xs text-neutral-500">0</span>
+                </div>
+              </div>
+              
+            </div>
+          </div>
       </div>
 
       <!-- TAGS -->
       <div>
         <div class="px-3 mb-2 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Tags</div>
-        <div id="tagsList" class="space-y-0.5"></div>
+        <div id="tagsList" class="space-y-0.5"><div class="px-3 text-xs text-neutral-600">Sin #tags aún</div></div>
       </div>
     </div>
 
@@ -132,7 +186,7 @@
         </button>
         <div class="min-w-0">
           <div id="headerSubtitle" class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase truncate">HOJA</div>
-          <h1 id="headerTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">HOJA 1</h1>
+          <h1 id="headerTitle" class="text-xl sm:text-2xl font-bold tracking-tight text-white truncate">hoja 1</h1>
         </div>
       </div>
 
@@ -158,11 +212,11 @@
           </button>
         </div>
 
-        <button id="headerFilterBtn" onclick="toggleSearchBar()" title="Filtros" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
+        <button id="headerFilterBtn" onclick="toggleSearchBar()" title="Filtros" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition hidden">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>
         </button>
 
-        <button onclick="toggleSearchBar(true)" title="Buscar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition">
+        <button id="headerSearchBtn" onclick="toggleSearchBar(true)" title="Buscar" class="w-8 h-8 rounded-xl hover:bg-neutral-800/80 flex items-center justify-center text-neutral-400 hover:text-white transition hidden">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
         </button>
       </div>
@@ -200,11 +254,130 @@
     </div>
 
     <!-- Cuerpo dinámico principal -->
-    <div id="mainBody" class="flex-1 px-4 sm:px-8 pt-2 max-w-6xl w-full mx-auto"></div>
+    <div id="mainBody" class="flex-1 px-4 sm:px-8 pt-2 max-w-6xl w-full mx-auto">
+        <div class="max-w-3xl mx-auto space-y-4 pb-[48vh]">
+          <!-- Barra superior de la hoja: Volver + Propiedades -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <button type="button" onclick="goBackFromPage()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition">
+              <span>←</span>
+              <span>Volver</span>
+            </button>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <select onchange="updatePageCollection('page_mx9rxhwr_31o9w', this.value)" title="Colección de la hoja" class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
+                <option value="">Sin colección</option>
+                <option value="col_diario">@Diario</option><option value="col_urgentes">@Urgentes</option>
+              </select>
+              <input type="date" value="2026-12-04" onchange="updatePageDate('page_mx9rxhwr_31o9w', this.value)" title="Fecha de la hoja" class="bg-[#1a1a1a] hover:bg-neutral-800 rounded-xl px-2.5 py-1 text-neutral-300 focus:outline-none">
+              <button type="button" onclick="toggleEntryUrgent('page_mx9rxhwr_31o9w')" title="Marcar urgente" class="px-2.5 py-1.5 rounded-xl font-semibold transition bg-[#1a1a1a] text-neutral-400 hover:text-white">!</button>
+            </div>
+          </div>
+
+          <!-- Título y descripción opcional -->
+          <div class="space-y-1.5">
+            <input type="text" value="hoja 1" oninput="updatePageField('page_mx9rxhwr_31o9w', 'text', this.value)" placeholder="Título de la hoja..." class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
+            <input type="text" value="" oninput="updatePageField('page_mx9rxhwr_31o9w', 'description', this.value)" placeholder="Añade una descripción breve (opcional)..." class="w-full bg-transparent text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none">
+          </div>
+
+          <!-- Barra de formato enriquecido fija -->
+          <div class="sticky top-[68px] z-10 bg-[#181818]/95 backdrop-blur-md border border-neutral-800/80 rounded-2xl px-2.5 py-2 flex flex-wrap items-center gap-1.5 shadow-lg">
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('bold')" title="Negrita (Ctrl+B)" class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs font-bold text-neutral-200 flex items-center justify-center">B</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('italic')" title="Cursiva (Ctrl+I)" class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs italic text-neutral-200 flex items-center justify-center">I</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('underline')" title="Subrayado (Ctrl+U)" class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs underline text-neutral-200 flex items-center justify-center">U</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('strikeThrough')" title="Tachado" class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs line-through text-neutral-200 flex items-center justify-center">S</button>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <!-- Colores rápidos de texto + selector libre -->
+            <div class="flex items-center gap-1">
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#f5f5f5')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#f5f5f5"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#a3a3a3')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#a3a3a3"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#f87171')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#f87171"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#fbbf24')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#fbbf24"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#34d399')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#34d399"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#38bdf8')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#38bdf8"></button>
+              
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '#c084fc')" title="Color de texto" class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:#c084fc"></button>
+              
+              <label title="Elegir cualquier color de texto" class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
+                +
+                <input type="color" value="#f5f5f5" oninput="execPageFormat('foreColor', this.value)" class="sr-only">
+              </label>
+            </div>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <!-- Resaltador + selector libre de color -->
+            <div class="flex items-center gap-1">
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', pageHighlightColor)" title="Resaltar texto seleccionado" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 flex items-center gap-1.5">
+                <span id="highlightSwatchDot" class="w-2.5 h-2.5 rounded-sm" style="background-color:#854d0e"></span>
+                <span>Resaltar</span>
+              </button>
+              <label title="Color personalizado de resaltador" class="w-6 h-6 rounded-lg bg-[#242424] hover:bg-neutral-700 flex items-center justify-center cursor-pointer text-[11px] text-neutral-300">
+                🎨
+                <input type="color" value="#854d0e" oninput="pageHighlightColor=this.value; document.getElementById('highlightSwatchDot').style.backgroundColor=this.value; execPageFormat('hiliteColor', this.value)" class="sr-only">
+              </label>
+            </div>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <button type="button" onmousedown="event.preventDefault(); addPageBlock('page_mx9rxhwr_31o9w', 'table', '', null, false)" title="Insertar tabla editable" class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
+              + Tabla
+            </button>
+          </div>
+
+          <!-- Lienzo de bloques de la hoja -->
+          <div class="relative bg-[#151515] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[340px]">
+            <div id="pageBlockSlashMenu" class="fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5" style="left: 723.5px; top: 339.25px;">
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(0)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition bg-neutral-700 text-white font-medium">
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">☑</span>
+          <span class="truncate">Casilla / Checkbox</span>
+        </button>
+      
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(1)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition text-neutral-300 hover:bg-neutral-800">
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">•</span>
+          <span class="truncate">Lista con viñetas</span>
+        </button>
+      
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(2)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition text-neutral-300 hover:bg-neutral-800">
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">1.</span>
+          <span class="truncate">Lista numerada</span>
+        </button>
+      
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(3)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition text-neutral-300 hover:bg-neutral-800">
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">▦</span>
+          <span class="truncate">Tabla editable</span>
+        </button>
+      
+        <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(4)" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition text-neutral-300 hover:bg-neutral-800">
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">―</span>
+          <span class="truncate">Separador horizontal</span>
+        </button>
+      </div>
+            
+        <div class="group flex items-start gap-2 rounded-xl px-2 py-1 hover:bg-[#1b1b1b]/60 transition">
+          
+          <div contenteditable="true" data-block-id="blk_mx9rxhws_j4zof" data-placeholder="Escribe aquí, usa / para comandos o @ para enlazar..." oninput="handlePageBlockInput(event, 'page_mx9rxhwr_31o9w', 'blk_mx9rxhws_j4zof')" onkeydown="handlePageBlockKeydown(event, 'page_mx9rxhwr_31o9w', 'blk_mx9rxhws_j4zof')" onpaste="handlePageBlockPaste(event, 'page_mx9rxhwr_31o9w', 'blk_mx9rxhws_j4zof')" onblur="syncPageBlockContent('blk_mx9rxhws_j4zof', this)" class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-200 ">/ta</div>
+          <div class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition pt-0.5">
+            <button type="button" onclick="deletePageBlock('blk_mx9rxhws_j4zof')" title="Eliminar línea" class="w-6 h-6 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800">✕</button>
+          </div>
+        </div>
+      
+            <button type="button" onclick="addPageBlock('page_mx9rxhwr_31o9w', 'paragraph', '', null, true)" class="w-full text-left px-2 py-2.5 text-xs text-neutral-600 hover:text-neutral-400 transition">
+              + Escribe / para insertar bloque o haz clic aquí para añadir línea...
+            </button>
+          </div>
+        </div>
+      </div>
   </main>
 
   <!-- Barra inferior flotante -->
-  <div id="bottomFloatingNav" class="fixed bottom-4 left-0 right-0 lg:left-72 z-20 flex items-center justify-center px-4 pointer-events-none transition-all duration-200">
+  <div id="bottomFloatingNav" class="fixed bottom-4 left-0 right-0 lg:left-72 z-20 flex items-center justify-center px-4 pointer-events-none transition-all duration-200 hidden">
     <div class="pointer-events-auto flex items-center gap-2 bg-[#1c1c1c]/95 backdrop-blur-md p-1.5 rounded-full shadow-2xl">
       <div class="flex items-center gap-1">
         <button onclick="setTimeScale('day')" data-scale="day" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Día</button>
@@ -239,6 +412,44 @@
       <div class="flex items-center justify-end gap-2 pt-1">
         <button onclick="closeEntryAssignModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
         <button onclick="saveEntryAssignModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Edición Completa de Evento -->
+  <div id="editEventModal" onclick="if(event.target===this) closeEditEventModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-semibold text-white">Editar evento</h3>
+        <button onclick="closeEditEventModal()" class="text-neutral-400 hover:text-white text-lg">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-neutral-400 block mb-1">Título del evento</label>
+          <input id="editEventTitleInput" type="text" placeholder="Ej. Reunión de proyecto..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-white focus:outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-neutral-400 block mb-1">Fecha</label>
+            <input id="editEventDateInput" type="date" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
+          </div>
+          <div>
+            <label class="text-neutral-400 block mb-1">Hora (opcional)</label>
+            <input id="editEventTimeInput" type="time" class="w-full bg-[#222222] rounded-2xl px-3 py-2 text-sm text-neutral-200 focus:outline-none">
+          </div>
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Descripción o enlace de reunión (Meet, Zoom, Teams...)</label>
+          <textarea id="editEventDescInput" rows="3" placeholder="Pega aquí el enlace o detalles del evento..." class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 placeholder-neutral-500 focus:outline-none resize-none"></textarea>
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Colección vinculada</label>
+          <select id="editEventColSelect" class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-neutral-200 focus:outline-none"></select>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button onclick="closeEditEventModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
+        <button onclick="saveEditEventModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar cambios</button>
       </div>
     </div>
   </div>
@@ -328,7 +539,7 @@
         </div>
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Carpeta activa:</span>
-          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Automática</span>
+          <span id="driveModalFolderText" class="font-medium text-sky-400 truncate max-w-[200px]">Sin carpeta elegida</span>
         </div>
         <div class="flex items-center justify-between">
           <span class="text-neutral-400">Última sincronización:</span>
@@ -349,8 +560,7 @@
           <button type="button" onclick="document.getElementById('driveFolderBrowser').classList.add('hidden')" class="text-neutral-500 hover:text-white">✕</button>
         </div>
         <div class="flex items-center gap-1.5">
-          <input id="newDriveFolderNameInput" type="text" placeholder="Nueva carpeta (ej. BulletJournal)..."
-            class="flex-1 bg-[#222222] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-neutral-600 focus:outline-none">
+          <input id="newDriveFolderNameInput" type="text" placeholder="Nueva carpeta (ej. BulletJournal)..." class="flex-1 bg-[#222222] rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-neutral-600 focus:outline-none">
           <button type="button" onclick="createDriveFolderNative()" class="px-3 py-1.5 rounded-xl bg-neutral-200 hover:bg-white text-neutral-950 font-semibold shrink-0">Crear</button>
         </div>
         <div id="driveFoldersListContainer" class="max-h-40 overflow-y-auto space-y-1"></div>
@@ -361,8 +571,7 @@
         <div class="space-y-2.5 pt-3">
           <div>
             <label class="text-neutral-400 block mb-1">ID de cliente OAuth (Client ID)</label>
-            <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com"
-              class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
+            <input id="driveClientIdInput" type="text" placeholder="123456-xxxx.apps.googleusercontent.com" class="w-full bg-[#222222] rounded-xl px-3 py-2 text-neutral-100 placeholder-neutral-600 focus:outline-none">
           </div>
           <div class="flex justify-end">
             <button type="button" onclick="disconnectGoogleDrive()" class="px-3 py-1.5 rounded-xl bg-red-500/15 text-red-400 hover:bg-red-500/25">Desconectar cuenta</button>
@@ -382,7 +591,7 @@
 
   <input id="importJsonInput" type="file" accept="application/json" class="hidden" onchange="importLocalJsonBackup(event)">
   <input id="hiddenImageInput" type="file" accept="image/*" class="hidden" onchange="handleHiddenImageFile(event)">
-  <div id="toastBox" class="fixed top-4 right-4 z-50 bg-neutral-900 text-neutral-100 text-xs px-4 py-2.5 rounded-2xl shadow-xl hidden">Imagen añadida</div>
+  <div id="toastBox" class="fixed top-4 right-4 z-50 bg-neutral-900 text-neutral-100 text-xs px-4 py-2.5 rounded-2xl shadow-xl hidden">Listo</div>
 
   <script>
     const STORAGE_KEY = 'bujo_anytype_v6';
@@ -423,6 +632,7 @@
 
     function showToast(msg) {
       const box = document.getElementById('toastBox');
+      if (!box) return;
       box.textContent = msg;
       box.classList.remove('hidden');
       clearTimeout(box._t);
@@ -437,6 +647,20 @@
         .replace(/"/g, '&quot;');
     }
 
+    function linkifyText(str) {
+      const escaped = escapeHtml(str);
+      return escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-sky-400 hover:text-sky-300 underline break-all">${url}</a>`;
+      });
+    }
+
+    function isUserActivelyEditing() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = el.tagName ? el.tagName.toUpperCase() : '';
+      return el.isContentEditable || tag === 'INPUT' || tag === 'TEXTAREA';
+    }
+
     function createDefaultState() {
       return {
         collections: [
@@ -448,11 +672,13 @@
         habits: [
           { id: 'hab_1', name: 'Leer 20 min', logs: {} },
           { id: 'hab_2', name: 'Ejercicio', logs: {} }
-        ]
+        ],
+        _updatedAt: Date.now()
       };
     }
 
     let state = loadState();
+    let localSaveDebounceTimer = null;
 
     function loadState() {
       try {
@@ -477,6 +703,7 @@
 
     function saveState() {
       try {
+        clearTimeout(localSaveDebounceTimer);
         state._updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         scheduleDriveAutoSync();
@@ -484,6 +711,33 @@
         showToast('Memoria local llena: intenta usar imágenes más ligeras.');
       }
     }
+
+    function scheduleLocalSave() {
+      state._updatedAt = Date.now();
+      clearTimeout(localSaveDebounceTimer);
+      localSaveDebounceTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          scheduleDriveAutoSync();
+        } catch (e) {}
+      }, 350);
+    }
+
+    function flushPendingSave() {
+      if (localSaveDebounceTimer) {
+        clearTimeout(localSaveDebounceTimer);
+        localSaveDebounceTimer = null;
+        try {
+          state._updatedAt = Date.now();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+    }
+
+    window.addEventListener('beforeunload', flushPendingSave);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    });
 
     /* ==========================================================================
        GOOGLE DRIVE SYNC (API v3 + GIS)
@@ -727,7 +981,13 @@
     function scheduleDriveAutoSync() {
       if (!driveAccessToken || !driveConfig.folderId) return;
       clearTimeout(driveSyncTimer);
-      driveSyncTimer = setTimeout(() => syncNowWithDrive(false), 1800);
+      driveSyncTimer = setTimeout(() => {
+        if (!isUserActivelyEditing()) {
+          syncNowWithDrive(false);
+        } else {
+          scheduleDriveAutoSync();
+        }
+      }, 4000);
     }
 
     async function syncNowWithDrive(notify = false) {
@@ -735,6 +995,7 @@
         if (notify) connectGoogleDrive(false);
         return;
       }
+      const syncStartLocalTs = Number(state._updatedAt || 0);
       updateDriveUiStatus('syncing');
       try {
         let remoteFile = null;
@@ -769,10 +1030,12 @@
           if (dlRes.ok) {
             const remoteState = await dlRes.json();
             const remoteUpdated = Number(remoteState._updatedAt || 0);
-            const localUpdated = Number(state._updatedAt || 0);
+            const currentLocalUpdated = Number(state._updatedAt || 0);
+            const localEditedDuringFetch = currentLocalUpdated > syncStartLocalTs;
             const localHasEntries = Array.isArray(state.entries) && state.entries.length > 0;
             const remoteHasEntries = Array.isArray(remoteState.entries) && remoteState.entries.length > 0;
-            if ((remoteUpdated > localUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
+
+            if (!localEditedDuringFetch && !isUserActivelyEditing() && (remoteUpdated > currentLocalUpdated || (!localHasEntries && remoteHasEntries)) && (remoteState.entries || remoteState.collections)) {
               state = {
                 collections: Array.isArray(remoteState.collections) ? remoteState.collections.map(c => ({ ...c, collapsed: c.collapsed === undefined ? true : Boolean(c.collapsed) })) : state.collections,
                 entries: Array.isArray(remoteState.entries) ? remoteState.entries : state.entries,
@@ -921,8 +1184,12 @@
     let composerPendingImage = null;
     let composerOptionsOpen = false;
     let composerPagePromptMode = false;
+    let composerEventDate = '';
+    let composerEventTime = '';
+    let composerEventDesc = '';
     let editingCollectionId = null;
     let assigningEntryId = null;
+    let editingEventId = null;
     let calModalMonthDate = new Date();
     let habitsMonthDate = new Date();
     let habitHistoryId = null;
@@ -937,8 +1204,11 @@
     let dragColPosition = null;
     let pageEditorSlashItems = [];
     let pageEditorSlashIndex = 0;
+    let pageHighlightColor = '#854d0e';
+    let activeTableCell = null; // { blockId, r, c }
 
     function navigate(view, param = null) {
+      flushPendingSave();
       if (view === 'page' && currentView !== 'page') {
         previousNavContext = {
           view: currentView,
@@ -963,6 +1233,7 @@
     }
 
     function goBackFromPage() {
+      flushPendingSave();
       if (previousNavContext && previousNavContext.view && previousNavContext.view !== 'page') {
         const ctx = previousNavContext;
         currentView = ctx.view;
@@ -987,6 +1258,7 @@
     }
 
     function setTimeScale(scale) {
+      flushPendingSave();
       currentScale = scale;
       currentView = 'scale';
       persistNavState();
@@ -1275,10 +1547,29 @@
       const title = document.getElementById('headerTitle');
       const dateNav = document.getElementById('dateNavGroup');
       const yearModes = document.getElementById('yearModeControls');
+      const filterBtn = document.getElementById('headerFilterBtn');
+      const searchBtn = document.getElementById('headerSearchBtn');
+      const searchBar = document.getElementById('searchFilterBar');
+      const bottomNav = document.getElementById('bottomFloatingNav');
 
       dateNav.classList.add('hidden');
       yearModes.classList.add('hidden');
       yearModes.classList.remove('flex');
+
+      // Ocultar filtros y lupa en Hábitos, Grafo, Papelera y Hoja
+      const hideFilterControls = ['habits', 'graph', 'trash', 'page'].includes(currentView);
+      if (filterBtn) filterBtn.classList.toggle('hidden', hideFilterControls);
+      if (searchBtn) searchBtn.classList.toggle('hidden', hideFilterControls);
+      if (hideFilterControls && searchBar) {
+        searchBar.classList.add('hidden');
+        filterPanelOpen = false;
+        if (filterBtn) filterBtn.classList.remove('bg-neutral-800', 'text-white');
+      }
+
+      // Ocultar barra flotante inferior dentro de Hojas para no tapar el texto
+      if (bottomNav) {
+        bottomNav.classList.toggle('hidden', currentView === 'page');
+      }
 
       if (currentView === 'scale') {
         dateNav.classList.remove('hidden');
@@ -1347,6 +1638,9 @@
     function renderQuickComposer(defaultDate = null, defaultColId = null) {
       const showExtra = composerOptionsOpen || Boolean(composerPendingImage);
       const isPageMode = composerPagePromptMode;
+      const isEventMode = !isPageMode && composerBulletType === 'event';
+      const prefilledEventDate = composerEventDate || defaultDate || currentDate || toIsoDate(new Date());
+
       return `
         <div class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
           <!-- Menú flotante de comandos / y @ -->
@@ -1354,14 +1648,14 @@
 
           <div class="flex items-start gap-2.5">
             <button type="button" onclick="cycleComposerBulletType()" title="${isPageMode ? 'Cancelar nueva hoja' : 'Cambiar tipo (• Tarea, — Nota, ○ Evento)'}"
-              class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200'} text-sm font-bold flex items-center justify-center shrink-0">
+              class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : (isEventMode ? 'bg-sky-500/20 text-sky-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200')} text-sm font-bold flex items-center justify-center shrink-0">
               ${isPageMode ? '📄' : (composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•')}
             </button>
             <textarea id="quickComposerInput" rows="1"
               oninput="autoResizeTextarea(this); handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
               onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               onpaste="handleComposerPaste(event, '${defaultDate || ''}', '${defaultColId || ''}')"
-              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : 'Escribe aquí, usa /comando, @colección o pega imagen...'}"
+              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : (isEventMode ? 'Título del evento (ej. Reunión semanal)...' : 'Escribe aquí, usa /comando, @colección o pega imagen...')}"
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none resize-none leading-relaxed py-1 overflow-y-auto"></textarea>
             <div class="flex items-center gap-1 shrink-0 pt-0.5">
               <button type="button" onclick="triggerImageUpload('composer', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Adjuntar imagen" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center">
@@ -1375,6 +1669,39 @@
               </button>
             </div>
           </div>
+
+          ${isEventMode ? `
+            <div class="bg-[#131313] rounded-2xl p-3 space-y-2.5 text-xs border border-neutral-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-sky-400">Detalles del evento</span>
+                <button type="button" onclick="composerBulletType='task'; composerEventDate=''; composerEventTime=''; composerEventDesc=''; renderMainBody();" class="text-neutral-500 hover:text-neutral-300 text-[11px]">Cambiar a tarea</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[11px] text-neutral-500 block mb-1">Fecha</label>
+                  <input id="composerEventDate" type="date" value="${prefilledEventDate}" oninput="composerEventDate = this.value"
+                    class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 focus:outline-none">
+                </div>
+                <div>
+                  <label class="text-[11px] text-neutral-500 block mb-1">Hora (opcional)</label>
+                  <input id="composerEventTime" type="time" value="${composerEventTime}" oninput="composerEventTime = this.value"
+                    class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 focus:outline-none">
+                </div>
+              </div>
+              <div>
+                <label class="text-[11px] text-neutral-500 block mb-1">Descripción o enlace de reunión virtual</label>
+                <input id="composerEventDesc" type="text" value="${escapeHtml(composerEventDesc)}" oninput="composerEventDesc = this.value"
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}'); }"
+                  placeholder="https://meet.google.com/... o notas del evento"
+                  class="w-full bg-[#1e1e1e] rounded-xl px-3 py-1.5 text-xs text-neutral-100 placeholder-neutral-600 focus:outline-none">
+              </div>
+              <div class="flex justify-end">
+                <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')"
+                  class="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold text-xs transition">Guardar evento</button>
+              </div>
+            </div>
+          ` : ''}
+
           ${composerPendingImage ? `
             <div class="relative inline-block">
               <img src="${composerPendingImage}" class="max-h-28 rounded-xl">
@@ -1398,7 +1725,7 @@
     }
 
     const SLASH_COMMANDS = [
-      { key: 'casilla', aliases: ['casilla', 'tarea', 'todo'], icon: '•', label: 'Casilla / Tarea', action: 'task' },
+      { key: 'tarea', aliases: ['tarea', 'casilla', 'todo'], icon: '•', label: 'Tarea', action: 'task' },
       { key: 'nota', aliases: ['nota', 'note'], icon: '—', label: 'Nota rápida', action: 'note' },
       { key: 'evento', aliases: ['evento', 'event'], icon: '○', label: 'Evento', action: 'event' },
       { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: '📄', label: 'Nueva hoja (escribir título)', action: 'page' },
@@ -1519,6 +1846,9 @@
           triggerImageUpload('composer');
         } else {
           composerBulletType = item.action;
+          if (item.action === 'event' && !composerEventDate) {
+            composerEventDate = item.defaultDate || currentDate || toIsoDate(new Date());
+          }
         }
         renderMainBody();
         setTimeout(() => {
@@ -1543,6 +1873,9 @@
       }
       const order = ['task', 'note', 'event'];
       composerBulletType = order[(order.indexOf(composerBulletType) + 1) % order.length];
+      if (composerBulletType === 'event' && !composerEventDate) {
+        composerEventDate = currentDate || toIsoDate(new Date());
+      }
       renderMainBody();
     }
 
@@ -1578,7 +1911,12 @@
             return;
           }
           if (matched.action === 'urgent') composerUrgent = true;
-          else if (['task', 'note', 'event'].includes(matched.action)) composerBulletType = matched.action;
+          else if (['task', 'note', 'event'].includes(matched.action)) {
+            composerBulletType = matched.action;
+            if (matched.action === 'event' && !composerEventDate) {
+              composerEventDate = defaultDate || currentDate || toIsoDate(new Date());
+            }
+          }
           text = rest;
           if (!text && !composerPendingImage) {
             renderMainBody();
@@ -1598,12 +1936,22 @@
         }
       }
 
+      const isEvent = composerBulletType === 'event';
+      const evDateEl = document.getElementById('composerEventDate');
+      const evTimeEl = document.getElementById('composerEventTime');
+      const evDescEl = document.getElementById('composerEventDesc');
+      const resolvedDate = isEvent
+        ? ((evDateEl ? evDateEl.value : composerEventDate) || defaultDate || currentDate || null)
+        : (defaultDate || null);
+
       state.entries.push({
         id: uid('ent'),
         type: composerBulletType,
         status: 'open',
         text: text || '',
-        date: defaultDate || null,
+        date: resolvedDate,
+        eventTime: isEvent ? ((evTimeEl ? evTimeEl.value : composerEventTime) || '') : '',
+        eventDesc: isEvent ? ((evDescEl ? evDescEl.value : composerEventDesc) || '').trim() : '',
         collectionId: resolvedColId,
         collectionIds: resolvedColId ? [resolvedColId] : [],
         urgent: composerUrgent,
@@ -1611,8 +1959,15 @@
         parentId: null,
         createdAt: Date.now()
       });
+
       composerUrgent = false;
       composerPendingImage = null;
+      if (isEvent) {
+        composerEventDate = '';
+        composerEventTime = '';
+        composerEventDesc = '';
+        composerBulletType = 'task';
+      }
       saveState();
       renderAll();
       setTimeout(() => {
@@ -1654,6 +2009,7 @@
         type: 'page',
         status: 'open',
         text: customTitle || `Hoja ${getActiveEntries().filter(e => e.type === 'page').length + 1}`,
+        description: '',
         content: '',
         date: defaultDate || null,
         collectionId: resolvedCol,
@@ -1663,20 +2019,19 @@
         createdAt: Date.now()
       };
       state.entries.push(pg);
-      if (focusFirstLine) {
-        state.entries.push({
-          id: firstLineId,
-          type: 'note',
-          status: 'open',
-          text: '',
-          date: null,
-          collectionId: null,
-          collectionIds: [],
-          urgent: false,
-          parentId: pgId,
-          createdAt: Date.now()
-        });
-      }
+      state.entries.push({
+        id: firstLineId,
+        type: 'paragraph',
+        status: 'open',
+        text: '',
+        html: '',
+        date: null,
+        collectionId: null,
+        collectionIds: [],
+        urgent: false,
+        parentId: pgId,
+        createdAt: Date.now()
+      });
       saveState();
       navigate('page', pg.id);
       if (focusFirstLine) {
@@ -1692,12 +2047,14 @@
       const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
       const children = getActiveEntries().filter(ch => ch.parentId === e.id);
       const isDone = e.status === 'done';
+      const isEvent = e.type === 'event';
       const showMeta = filterPanelOpen || Boolean(searchQuery) || filterCollectionId !== 'all' || filterDatePreset !== 'all' || Boolean(filterExactDate);
       const dateLabel = e.date ? (() => {
         const d = parseIsoDate(e.date);
         return `${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)}`;
       })() : '';
       const cleanText = (e.text === 'Imagen adjunta' && e.image) ? '' : (e.text || '');
+
       return `
         <div draggable="true"
           ondragstart="handleEntryDragStart(event, '${e.id}')"
@@ -1709,16 +2066,29 @@
           style="margin-left:${depth * 18}px">
           <div class="flex items-start gap-2">
             <span title="Arrastrar para reordenar o anidar" class="opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
-            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : 'text-neutral-300'} hover:bg-neutral-800">
+            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (isEvent ? 'text-sky-400' : 'text-neutral-300')} hover:bg-neutral-800">
               ${getBulletSymbol(e)}
             </button>
             <div class="flex-1 min-w-0">
-              ${e.type === 'page'
-                ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
-                : (cleanText || !e.image
-                    ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
-                    : '')
-              }
+              <div class="flex items-start gap-2 flex-wrap">
+                ${isEvent && e.eventTime ? `
+                  <button type="button" onclick="openEditEventModal('${e.id}')" title="Editar evento"
+                    class="px-2 py-0.5 mt-0.5 rounded-lg bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 text-[11px] font-semibold shrink-0 transition">
+                    ${escapeHtml(e.eventTime)}
+                  </button>
+                ` : ''}
+                <div class="flex-1 min-w-0">
+                  ${e.type === 'page'
+                    ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
+                    : (cleanText || !e.image
+                        ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                        : '')
+                  }
+                </div>
+              </div>
+              ${isEvent && e.eventDesc ? `
+                <div class="mt-1 text-xs text-neutral-400 whitespace-pre-wrap break-words leading-relaxed">${linkifyText(e.eventDesc)}</div>
+              ` : ''}
               ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 rounded-xl cursor-zoom-in">` : ''}
               ${(showMeta && (cols.length || dateLabel)) || e.urgent ? `
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
@@ -1729,6 +2099,7 @@
               ` : ''}
             </div>
             <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
+              ${isEvent ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-sky-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
               <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
@@ -1778,9 +2149,78 @@
       closeEntryAssignModal();
     }
 
+    function openEditEventModal(entryId) {
+      const e = state.entries.find(x => x.id === entryId);
+      if (!e) return;
+      editingEventId = entryId;
+      document.getElementById('editEventTitleInput').value = e.text || '';
+      document.getElementById('editEventDateInput').value = e.date || '';
+      document.getElementById('editEventTimeInput').value = e.eventTime || '';
+      document.getElementById('editEventDescInput').value = e.eventDesc || '';
+      const sel = document.getElementById('editEventColSelect');
+      const curCol = getEntryCollectionIds(e)[0] || '';
+      sel.innerHTML = '<option value="">Sin colección</option>' +
+        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+      const modal = document.getElementById('editEventModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditEventModal() {
+      editingEventId = null;
+      const modal = document.getElementById('editEventModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveEditEventModal() {
+      if (!editingEventId) return;
+      const e = state.entries.find(x => x.id === editingEventId);
+      if (e) {
+        e.text = document.getElementById('editEventTitleInput').value.trim() || 'Evento sin título';
+        e.date = document.getElementById('editEventDateInput').value || null;
+        e.eventTime = document.getElementById('editEventTimeInput').value || '';
+        e.eventDesc = document.getElementById('editEventDescInput').value.trim();
+        const colId = document.getElementById('editEventColSelect').value || null;
+        e.collectionId = colId;
+        e.collectionIds = colId ? [colId] : [];
+        saveState();
+        renderAll();
+        showToast('Evento actualizado');
+      }
+      closeEditEventModal();
+    }
+
     /* ==========================================================================
-       EDITOR COMPLETO DENTRO DE UNA HOJA (VOLVER, /, @ Y PROPIEDADES)
+       EDITOR COMPLETO DENTRO DE UNA HOJA (NOTION / ANYTYPE STYLE)
        ========================================================================== */
+    const PAGE_SLASH_COMMANDS = [
+      { kind: 'btype', type: 'paragraph', headingLevel: null, icon: 'T', label: 'Texto / Párrafo', aliases: ['texto', 'parrafo', 'p', 'normal'] },
+      { kind: 'btype', type: 'checkbox', headingLevel: null, icon: '☑', label: 'Casilla / Checkbox', aliases: ['casilla', 'checkbox', 'tarea', 'todo'] },
+      { kind: 'btype', type: 'bullet', headingLevel: null, icon: '•', label: 'Lista con viñetas', aliases: ['vineta', 'viñeta', 'lista', 'bullet'] },
+      { kind: 'btype', type: 'numbered', headingLevel: null, icon: '1.', label: 'Lista numerada', aliases: ['numerada', 'numero', '1', 'ordenada'] },
+      { kind: 'btype', type: 'heading', headingLevel: 1, icon: 'H1', label: 'Título 1 (H1)', aliases: ['h1', 'titulo1', 'titulo'] },
+      { kind: 'btype', type: 'heading', headingLevel: 2, icon: 'H2', label: 'Título 2 (H2)', aliases: ['h2', 'titulo2', 'subtitulo'] },
+      { kind: 'btype', type: 'heading', headingLevel: 3, icon: 'H3', label: 'Título 3 (H3)', aliases: ['h3', 'titulo3'] },
+      { kind: 'btype', type: 'heading', headingLevel: 4, icon: 'H4', label: 'Título 4 (H4)', aliases: ['h4', 'titulo4'] },
+      { kind: 'btype', type: 'heading', headingLevel: 5, icon: 'H5', label: 'Título 5 (H5)', aliases: ['h5', 'titulo5'] },
+      { kind: 'btype', type: 'heading', headingLevel: 6, icon: 'H6', label: 'Título 6 (H6)', aliases: ['h6', 'titulo6'] },
+      { kind: 'table', icon: '▦', label: 'Tabla editable', aliases: ['tabla', 'table'] },
+      { kind: 'divider', icon: '―', label: 'Separador horizontal', aliases: ['separador', 'linea', 'hr', 'divisor'] }
+    ];
+
+    function createDefaultTableData(rowsCount = 3, colsCount = 3) {
+      const rows = [];
+      for (let r = 0; r < rowsCount; r++) {
+        const row = [];
+        for (let c = 0; c < colsCount; c++) {
+          row.push({ text: '', colspan: 1, rowspan: 1, hidden: false });
+        }
+        rows.push(row);
+      }
+      return { rows };
+    }
+
     function ensurePageBlocksMigrated(pg) {
       let blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
       if (!blocks.length && pg.content) {
@@ -1788,9 +2228,10 @@
         lines.forEach(line => {
           state.entries.push({
             id: uid('blk'),
-            type: 'note',
+            type: 'paragraph',
             status: 'open',
             text: line,
+            html: escapeHtml(line),
             date: null,
             collectionId: null,
             collectionIds: [],
@@ -1803,15 +2244,85 @@
         saveState();
         blocks = getActiveEntries().filter(ch => ch.parentId === pg.id);
       }
+      // Garantizar siempre al menos una línea limpia lista para escribir
+      if (!blocks.length) {
+        const firstBlk = {
+          id: uid('blk'),
+          type: 'paragraph',
+          status: 'open',
+          text: '',
+          html: '',
+          date: null,
+          collectionId: null,
+          collectionIds: [],
+          urgent: false,
+          parentId: pg.id,
+          createdAt: Date.now()
+        };
+        state.entries.push(firstBlk);
+        scheduleLocalSave();
+        blocks = [firstBlk];
+      }
       return blocks;
+    }
+
+    function normalizeBlockType(blk) {
+      if (blk.type === 'heading' || blk.blockStyle === 'heading') return 'heading';
+      if (blk.type === 'task' || blk.type === 'checkbox') return 'checkbox';
+      if (blk.type === 'bullet' || blk.type === 'numbered' || blk.type === 'table' || blk.type === 'divider') return blk.type;
+      return 'paragraph';
+    }
+
+    function keepElementComfortablyVisible(el) {
+      if (!el) return;
+      try {
+        const rect = el.getBoundingClientRect();
+        const vh = window.innerHeight || 800;
+        if (rect.bottom > vh * 0.72 || rect.top < 110) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      } catch (e) {}
     }
 
     function renderPageEditorView(pg) {
       const blocks = ensurePageBlocksMigrated(pg);
       const colIds = getEntryCollectionIds(pg);
       const curColId = colIds[0] || '';
+
+      // Calcular visibilidad por títulos colapsables (H1-H6) y numeración
+      let collapsedHeadingLevel = null;
+      let numberedCounter = 0;
+      const renderedBlocksHtml = [];
+
+      for (const blk of blocks) {
+        const bType = normalizeBlockType(blk);
+        const hLevel = bType === 'heading' ? (Number(blk.headingLevel) || 2) : null;
+
+        if (collapsedHeadingLevel !== null) {
+          if (bType === 'heading' && hLevel <= collapsedHeadingLevel) {
+            collapsedHeadingLevel = null;
+          } else {
+            continue;
+          }
+        }
+
+        if (bType === 'numbered') {
+          numberedCounter++;
+        } else {
+          numberedCounter = 0;
+        }
+
+        renderedBlocksHtml.push(renderPageBlockRow(pg.id, blk, numberedCounter));
+
+        if (bType === 'heading' && blk.collapsed) {
+          collapsedHeadingLevel = hLevel;
+        }
+      }
+
+      const quickTextColors = ['#f5f5f5', '#a3a3a3', '#f87171', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'];
+
       return `
-        <div class="max-w-3xl space-y-5">
+        <div class="max-w-3xl mx-auto space-y-4 pb-[48vh]">
           <!-- Barra superior de la hoja: Volver + Propiedades -->
           <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
             <button type="button" onclick="goBackFromPage()"
@@ -1832,56 +2343,421 @@
             </div>
           </div>
 
-          <!-- Título editable de la hoja -->
-          <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
-            placeholder="Título de la hoja..."
-            class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
+          <!-- Título y descripción opcional -->
+          <div class="space-y-1.5">
+            <input type="text" value="${escapeHtml(pg.text)}" oninput="updatePageField('${pg.id}', 'text', this.value)"
+              placeholder="Título de la hoja..."
+              class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
+            <input type="text" value="${escapeHtml(pg.description || '')}" oninput="updatePageField('${pg.id}', 'description', this.value)"
+              placeholder="Añade una descripción breve (opcional)..."
+              class="w-full bg-transparent text-sm text-neutral-400 placeholder-neutral-600 focus:outline-none">
+          </div>
 
-          <!-- Cuerpo estructurado de líneas con / y @ -->
-          <div class="relative bg-[#161616] rounded-3xl p-4 sm:p-5 space-y-1.5 min-h-[260px]">
-            <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
-            ${blocks.length ? blocks.map(blk => renderPageBlockRow(pg.id, blk)).join('') : ''}
-            <button type="button" onclick="addPageBlock('${pg.id}', 'note', '', null, true)"
-              class="w-full text-left px-2 py-2 text-xs text-neutral-600 hover:text-neutral-400 transition">
-              + Nueva línea (usa / para tipo o @ para vincular)...
+          <!-- Barra de formato enriquecido fija -->
+          <div class="sticky top-[68px] z-10 bg-[#181818]/95 backdrop-blur-md border border-neutral-800/80 rounded-2xl px-2.5 py-2 flex flex-wrap items-center gap-1.5 shadow-lg">
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('bold')" title="Negrita (Ctrl+B)"
+              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs font-bold text-neutral-200 flex items-center justify-center">B</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('italic')" title="Cursiva (Ctrl+I)"
+              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs italic text-neutral-200 flex items-center justify-center">I</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('underline')" title="Subrayado (Ctrl+U)"
+              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs underline text-neutral-200 flex items-center justify-center">U</button>
+            <button type="button" onmousedown="event.preventDefault(); execPageFormat('strikeThrough')" title="Tachado"
+              class="w-7 h-7 rounded-lg hover:bg-neutral-700 text-xs line-through text-neutral-200 flex items-center justify-center">S</button>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <!-- Colores rápidos de texto + selector libre -->
+            <div class="flex items-center gap-1">
+              ${quickTextColors.map(col => `
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '${col}')" title="Color de texto"
+                  class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+              `).join('')}
+              <label title="Elegir cualquier color de texto" class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
+                +
+                <input type="color" value="#f5f5f5" oninput="execPageFormat('foreColor', this.value)" class="sr-only">
+              </label>
+            </div>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <!-- Resaltador + selector libre de color -->
+            <div class="flex items-center gap-1">
+              <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', pageHighlightColor)" title="Resaltar texto seleccionado"
+                class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 flex items-center gap-1.5">
+                <span id="highlightSwatchDot" class="w-2.5 h-2.5 rounded-sm" style="background-color:${pageHighlightColor}"></span>
+                <span>Resaltar</span>
+              </button>
+              <label title="Color personalizado de resaltador" class="w-6 h-6 rounded-lg bg-[#242424] hover:bg-neutral-700 flex items-center justify-center cursor-pointer text-[11px] text-neutral-300">
+                🎨
+                <input type="color" value="${pageHighlightColor}" oninput="pageHighlightColor=this.value; document.getElementById('highlightSwatchDot').style.backgroundColor=this.value; execPageFormat('hiliteColor', this.value)" class="sr-only">
+              </label>
+            </div>
+
+            <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+            <button type="button" onmousedown="event.preventDefault(); addPageBlock('${pg.id}', 'table', '', null, false)" title="Insertar tabla editable"
+              class="px-2.5 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-[11px] font-medium text-neutral-200 transition">
+              + Tabla
+            </button>
+          </div>
+
+          <!-- Lienzo de bloques de la hoja -->
+          <div class="relative bg-[#151515] rounded-3xl p-4 sm:p-6 space-y-1 min-h-[340px]">
+            <div id="pageBlockSlashMenu" class="hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
+            ${renderedBlocksHtml.join('')}
+            <button type="button" onclick="addPageBlock('${pg.id}', 'paragraph', '', null, true)"
+              class="w-full text-left px-2 py-2.5 text-xs text-neutral-600 hover:text-neutral-400 transition">
+              + Escribe / para insertar bloque o haz clic aquí para añadir línea...
             </button>
           </div>
         </div>
       `;
     }
 
-    function renderPageBlockRow(pageId, blk) {
-      const isHeading = blk.blockStyle === 'heading';
+    function renderPageBlockRow(pageId, blk, numberIndex = 1) {
+      const bType = normalizeBlockType(blk);
+
+      if (bType === 'divider') {
+        return `
+          <div class="group flex items-center gap-2 py-2.5 px-1">
+            <hr class="flex-1 border-neutral-800">
+            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar separador"
+              class="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800 transition">✕</button>
+          </div>
+        `;
+      }
+
+      if (bType === 'table') {
+        return renderPageTableBlock(pageId, blk);
+      }
+
       const isDone = blk.status === 'done';
-      return `
-        <div class="group flex items-start gap-2 rounded-xl px-2 py-1.5 hover:bg-[#1d1d1d] transition">
-          <button type="button" onclick="cyclePageBlockType('${blk.id}')" title="Cambiar tipo de bloque"
-            class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 text-neutral-400 hover:text-white hover:bg-neutral-800">
-            ${isHeading ? 'H' : getBulletSymbol(blk)}
+      const hLevel = bType === 'heading' ? (Number(blk.headingLevel) || 2) : null;
+      const headingClasses = {
+        1: 'text-2xl font-bold text-white pt-2',
+        2: 'text-xl font-bold text-white pt-1.5',
+        3: 'text-lg font-semibold text-neutral-100 pt-1',
+        4: 'text-base font-semibold text-neutral-100 pt-0.5',
+        5: 'text-sm font-semibold text-neutral-200 uppercase tracking-wide pt-0.5',
+        6: 'text-xs font-semibold text-neutral-400 uppercase tracking-wider pt-0.5'
+      };
+
+      const contentClass = bType === 'heading'
+        ? (headingClasses[hLevel] || headingClasses[2])
+        : `text-sm leading-relaxed text-neutral-200 ${isDone && bType === 'checkbox' ? 'line-through text-neutral-500' : ''}`;
+
+      const placeholder = bType === 'heading'
+        ? `Título ${hLevel}...`
+        : (bType === 'checkbox' ? 'Tarea...' : 'Escribe aquí, usa / para comandos o @ para enlazar...');
+
+      const innerHtmlValue = (blk.html !== undefined && blk.html !== null) ? blk.html : escapeHtml(blk.text || '');
+
+      let leftControl = '';
+      if (bType === 'heading') {
+        leftControl = `
+          <button type="button" onclick="toggleHeadingCollapse('${blk.id}')" title="${blk.collapsed ? 'Desplegar sección' : 'Colapsar sección'}"
+            class="w-6 h-6 mt-1 rounded-lg flex items-center justify-center text-xs text-neutral-400 hover:text-white hover:bg-neutral-800 shrink-0 transition">
+            ${blk.collapsed ? '▸' : '▾'}
           </button>
+        `;
+      } else if (bType === 'checkbox') {
+        leftControl = `
+          <button type="button" onclick="togglePageCheckbox('${blk.id}')" title="Marcar completado"
+            class="w-5 h-5 mt-0.5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 border transition ${isDone ? 'bg-neutral-200 border-neutral-200 text-neutral-950' : 'border-neutral-600 text-transparent hover:border-neutral-400'}">
+            ✓
+          </button>
+        `;
+      } else if (bType === 'bullet') {
+        leftControl = `<span class="w-5 mt-0.5 text-center text-sm font-bold text-neutral-400 select-none shrink-0">•</span>`;
+      } else if (bType === 'numbered') {
+        leftControl = `<span class="min-w-[20px] mt-0.5 text-right text-xs font-semibold text-neutral-400 select-none shrink-0">${numberIndex}.</span>`;
+      }
+
+      return `
+        <div class="group flex items-start gap-2 rounded-xl px-2 py-1 hover:bg-[#1b1b1b]/60 transition">
+          ${leftControl}
           <div contenteditable="true"
             data-block-id="${blk.id}"
-            data-placeholder="${isHeading ? 'Subtítulo...' : 'Escribe aquí, usa / o @...'}"
+            data-placeholder="${placeholder}"
             oninput="handlePageBlockInput(event, '${pageId}', '${blk.id}')"
             onkeydown="handlePageBlockKeydown(event, '${pageId}', '${blk.id}')"
-            onblur="updateEntryText('${blk.id}', this.innerText)"
-            class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words ${isHeading ? 'text-base font-bold text-white pt-1' : 'text-sm text-neutral-200'} ${isDone ? 'line-through text-neutral-500' : ''}">${escapeHtml(blk.text || '')}</div>
-          <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 shrink-0 transition">
-            ${blk.type === 'task' ? `<button type="button" onclick="cycleEntryStatus('${blk.id}')" title="Completar" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✓</button>` : ''}
-            <button type="button" onclick="deleteEntry('${blk.id}')" title="Eliminar línea" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
+            onpaste="handlePageBlockPaste(event, '${pageId}', '${blk.id}')"
+            onblur="syncPageBlockContent('${blk.id}', this)"
+            class="flex-1 min-w-0 focus:outline-none whitespace-pre-wrap break-words ${contentClass}">${innerHtmlValue}</div>
+          <div class="opacity-0 group-hover:opacity-100 flex items-center gap-0.5 shrink-0 transition pt-0.5">
+            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar línea"
+              class="w-6 h-6 rounded-lg text-xs text-neutral-500 hover:text-red-400 hover:bg-neutral-800">✕</button>
           </div>
         </div>
       `;
     }
 
-    function addPageBlock(pageId, type = 'note', text = '', afterBlockId = null, focusNew = true, blockStyle = null) {
+    function renderPageTableBlock(pageId, blk) {
+      if (!blk.tableData || !Array.isArray(blk.tableData.rows)) {
+        blk.tableData = createDefaultTableData(3, 3);
+      }
+      const rows = blk.tableData.rows;
+      return `
+        <div class="my-3 bg-[#1a1a1a] rounded-2xl p-3 space-y-2.5 border border-neutral-800/80">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" onclick="addTableRow('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Fila</button>
+              <button type="button" onclick="removeTableRow('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">- Fila</button>
+              <button type="button" onclick="addTableCol('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">+ Columna</button>
+              <button type="button" onclick="removeTableCol('${blk.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">- Columna</button>
+              <span class="w-px h-4 bg-neutral-800 mx-0.5"></span>
+              <button type="button" onclick="mergeTableCellRight('${blk.id}')" title="Combinar celda activa con la de la derecha" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-sky-300">Combinar →</button>
+              <button type="button" onclick="mergeTableCellDown('${blk.id}')" title="Combinar celda activa con la de abajo" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-sky-300">Combinar ↓</button>
+              <button type="button" onclick="splitTableCell('${blk.id}')" title="Dividir celda combinada" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300">Dividir</button>
+            </div>
+            <button type="button" onclick="deletePageBlock('${blk.id}')" title="Eliminar tabla" class="w-6 h-6 rounded-lg hover:bg-red-500/15 text-neutral-500 hover:text-red-400 flex items-center justify-center">✕</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="page-table w-full border-collapse text-xs text-neutral-200 rounded-xl overflow-hidden">
+              <tbody>
+                ${rows.map((row, rIdx) => `
+                  <tr>
+                    ${row.map((cell, cIdx) => {
+                      if (cell.hidden) return '';
+                      const isActive = activeTableCell && activeTableCell.blockId === blk.id && activeTableCell.r === rIdx && activeTableCell.c === cIdx;
+                      return `
+                        <td contenteditable="true"
+                          colspan="${cell.colspan || 1}"
+                          rowspan="${cell.rowspan || 1}"
+                          onfocus="setActiveTableCell('${blk.id}', ${rIdx}, ${cIdx}, this)"
+                          oninput="updateTableCellText('${blk.id}', ${rIdx}, ${cIdx}, this.innerText)"
+                          onpaste="handleTableCellPaste(event)"
+                          class="${rIdx === 0 ? 'bg-[#202020] font-semibold text-white' : 'bg-[#151515]'} ${isActive ? 'active-cell' : ''}">${escapeHtml(cell.text || '')}</td>
+                      `;
+                    }).join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function setActiveTableCell(blockId, r, c, el) {
+      activeTableCell = { blockId, r, c };
+      document.querySelectorAll('.page-table td.active-cell').forEach(td => td.classList.remove('active-cell'));
+      if (el) el.classList.add('active-cell');
+    }
+
+    function updateTableCellText(blockId, r, c, val) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData || !blk.tableData.rows[r] || !blk.tableData.rows[r][c]) return;
+      blk.tableData.rows[r][c].text = val;
+      scheduleLocalSave();
+    }
+
+    function handleTableCellPaste(event) {
+      event.preventDefault();
+      const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
+      document.execCommand('insertText', false, plain);
+    }
+
+    function addTableRow(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData) return;
+      const colCount = blk.tableData.rows[0] ? blk.tableData.rows[0].length : 3;
+      const newRow = Array.from({ length: colCount }, () => ({ text: '', colspan: 1, rowspan: 1, hidden: false }));
+      blk.tableData.rows.push(newRow);
+      saveState();
+      renderMainBody();
+    }
+
+    function removeTableRow(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData || blk.tableData.rows.length <= 1) return;
+      const newLen = blk.tableData.rows.length - 1;
+      blk.tableData.rows.pop();
+      // Ajustar rowspans que excedan la nueva cantidad de filas
+      blk.tableData.rows.forEach((row, r) => {
+        row.forEach(cell => {
+          if ((cell.rowspan || 1) > newLen - r) cell.rowspan = Math.max(1, newLen - r);
+        });
+      });
+      saveState();
+      renderMainBody();
+    }
+
+    function addTableCol(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData) return;
+      blk.tableData.rows.forEach(row => {
+        row.push({ text: '', colspan: 1, rowspan: 1, hidden: false });
+      });
+      saveState();
+      renderMainBody();
+    }
+
+    function removeTableCol(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData || !blk.tableData.rows[0] || blk.tableData.rows[0].length <= 1) return;
+      const newCols = blk.tableData.rows[0].length - 1;
+      blk.tableData.rows.forEach(row => {
+        row.pop();
+        row.forEach((cell, c) => {
+          if ((cell.colspan || 1) > newCols - c) cell.colspan = Math.max(1, newCols - c);
+        });
+      });
+      saveState();
+      renderMainBody();
+    }
+
+    function mergeTableCellRight(blockId) {
+      if (!activeTableCell || activeTableCell.blockId !== blockId) {
+        showToast('Haz clic primero en la celda que deseas combinar');
+        return;
+      }
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData) return;
+      const rows = blk.tableData.rows;
+      const { r, c } = activeTableCell;
+      const cell = rows[r] && rows[r][c];
+      if (!cell || cell.hidden) return;
+      const cs = cell.colspan || 1;
+      const rs = cell.rowspan || 1;
+      const targetC = c + cs;
+      if (targetC >= rows[r].length) {
+        showToast('No hay celda a la derecha para combinar');
+        return;
+      }
+      const rightCell = rows[r][targetC];
+      if (!rightCell || rightCell.hidden || (rightCell.rowspan || 1) !== rs) {
+        showToast('Las celdas deben tener la misma altura para combinarse');
+        return;
+      }
+      const rightCs = rightCell.colspan || 1;
+      if (rightCell.text) cell.text = cell.text ? `${cell.text} ${rightCell.text}` : rightCell.text;
+      cell.colspan = cs + rightCs;
+      for (let rr = r; rr < r + rs; rr++) {
+        for (let cc = targetC; cc < targetC + rightCs; cc++) {
+          rows[rr][cc] = { text: '', colspan: 1, rowspan: 1, hidden: true };
+        }
+      }
+      saveState();
+      renderMainBody();
+    }
+
+    function mergeTableCellDown(blockId) {
+      if (!activeTableCell || activeTableCell.blockId !== blockId) {
+        showToast('Haz clic primero en la celda que deseas combinar');
+        return;
+      }
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData) return;
+      const rows = blk.tableData.rows;
+      const { r, c } = activeTableCell;
+      const cell = rows[r] && rows[r][c];
+      if (!cell || cell.hidden) return;
+      const cs = cell.colspan || 1;
+      const rs = cell.rowspan || 1;
+      const targetR = r + rs;
+      if (targetR >= rows.length) {
+        showToast('No hay celda debajo para combinar');
+        return;
+      }
+      const downCell = rows[targetR][c];
+      if (!downCell || downCell.hidden || (downCell.colspan || 1) !== cs) {
+        showToast('Las celdas deben tener el mismo ancho para combinarse');
+        return;
+      }
+      const downRs = downCell.rowspan || 1;
+      if (downCell.text) cell.text = cell.text ? `${cell.text}\n${downCell.text}` : downCell.text;
+      cell.rowspan = rs + downRs;
+      for (let rr = targetR; rr < targetR + downRs; rr++) {
+        for (let cc = c; cc < c + cs; cc++) {
+          rows[rr][cc] = { text: '', colspan: 1, rowspan: 1, hidden: true };
+        }
+      }
+      saveState();
+      renderMainBody();
+    }
+
+    function splitTableCell(blockId) {
+      if (!activeTableCell || activeTableCell.blockId !== blockId) {
+        showToast('Haz clic primero en la celda combinada que deseas dividir');
+        return;
+      }
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !blk.tableData) return;
+      const rows = blk.tableData.rows;
+      const { r, c } = activeTableCell;
+      const cell = rows[r] && rows[r][c];
+      if (!cell) return;
+      const cs = cell.colspan || 1;
+      const rs = cell.rowspan || 1;
+      if (cs <= 1 && rs <= 1) {
+        showToast('Esta celda no está combinada');
+        return;
+      }
+      const keepText = cell.text || '';
+      for (let rr = r; rr < r + rs && rr < rows.length; rr++) {
+        for (let cc = c; cc < c + cs && cc < rows[rr].length; cc++) {
+          rows[rr][cc] = { text: (rr === r && cc === c) ? keepText : '', colspan: 1, rowspan: 1, hidden: false };
+        }
+      }
+      saveState();
+      renderMainBody();
+    }
+
+    function execPageFormat(cmd, value = null) {
+      try {
+        document.execCommand(cmd, false, value);
+        const sel = window.getSelection();
+        if (sel && sel.anchorNode) {
+          const el = sel.anchorNode.nodeType === 1 ? sel.anchorNode.closest('[data-block-id]') : sel.anchorNode.parentElement?.closest('[data-block-id]');
+          if (el) syncPageBlockContent(el.dataset.blockId, el);
+        }
+      } catch (e) {}
+    }
+
+    function syncPageBlockContent(blockId, el) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk || !el) return;
+      blk.text = el.innerText || '';
+      blk.html = el.innerHTML || '';
+      scheduleLocalSave();
+    }
+
+    function toggleHeadingCollapse(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      blk.collapsed = !blk.collapsed;
+      saveState();
+      renderMainBody();
+    }
+
+    function togglePageCheckbox(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      blk.status = blk.status === 'done' ? 'open' : 'done';
+      saveState();
+      renderMainBody();
+    }
+
+    function deletePageBlock(blockId) {
+      const blk = state.entries.find(x => x.id === blockId);
+      if (!blk) return;
+      blk.deleted = true;
+      saveState();
+      renderMainBody();
+    }
+
+    function addPageBlock(pageId, type = 'paragraph', text = '', afterBlockId = null, focusNew = true, headingLevel = null) {
       const newId = uid('blk');
       const newEntry = {
         id: newId,
         type,
-        blockStyle: blockStyle || null,
+        headingLevel: type === 'heading' ? (headingLevel || 2) : null,
+        collapsed: false,
+        tableData: type === 'table' ? createDefaultTableData(3, 3) : null,
         status: 'open',
         text,
+        html: escapeHtml(text),
         date: null,
         collectionId: null,
         collectionIds: [],
@@ -1901,51 +2777,37 @@
       if (focusNew) {
         setTimeout(() => {
           const el = document.querySelector(`[data-block-id="${newId}"]`);
-          if (el) el.focus();
+          if (el) {
+            el.focus();
+            keepElementComfortablyVisible(el);
+          }
         }, 15);
       }
     }
 
-    function cyclePageBlockType(blockId) {
-      const blk = state.entries.find(x => x.id === blockId);
-      if (!blk) return;
-      if (blk.blockStyle === 'heading') {
-        blk.blockStyle = null;
-        blk.type = 'task';
-      } else if (blk.type === 'task') {
-        blk.type = 'note';
-      } else if (blk.type === 'note') {
-        blk.type = 'event';
-      } else {
-        blk.type = 'note';
-        blk.blockStyle = 'heading';
-      }
-      saveState();
-      renderMainBody();
+    function handlePageBlockPaste(event, pageId, blockId) {
+      event.preventDefault();
+      const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
+      document.execCommand('insertText', false, plain);
+      const el = event.currentTarget;
+      syncPageBlockContent(blockId, el);
+      keepElementComfortablyVisible(el);
     }
 
     function handlePageBlockInput(event, pageId, blockId) {
       const el = event.currentTarget;
       const text = el.innerText || '';
-      const blk = state.entries.find(x => x.id === blockId);
-      if (blk) {
-        blk.text = text;
-        saveState();
-      }
+      syncPageBlockContent(blockId, el);
+      keepElementComfortablyVisible(el);
 
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu) return;
-      const slashMatch = text.match(/(?:^|\s)\/([a-zA-ZáéíóúÁÉÍÓÚñÑ]*)$/);
+      const slashMatch = text.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*)$/);
       const atMatch = text.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
 
       if (slashMatch) {
         const q = slashMatch[1].toLowerCase();
-        const opts = [
-          { kind: 'btype', type: 'task', style: null, icon: '•', label: 'Tarea / Casilla', aliases: ['tarea', 'casilla', 'todo'] },
-          { kind: 'btype', type: 'note', style: null, icon: '—', label: 'Texto / Nota', aliases: ['nota', 'texto'] },
-          { kind: 'btype', type: 'event', style: null, icon: '○', label: 'Evento', aliases: ['evento'] },
-          { kind: 'btype', type: 'note', style: 'heading', icon: 'H', label: 'Subtítulo', aliases: ['titulo', 'subtitulo', 'h1', 'h2'] }
-        ].filter(c => !q || c.aliases.some(a => a.startsWith(q)));
+        const opts = PAGE_SLASH_COMMANDS.filter(c => !q || c.aliases.some(a => a.startsWith(q)) || c.label.toLowerCase().includes(q));
         if (opts.length) {
           pageEditorSlashItems = opts.map(o => ({ ...o, pageId, blockId }));
           pageEditorSlashIndex = 0;
@@ -1974,17 +2836,27 @@
     function positionAndRenderPageSlashMenu(anchorEl) {
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu || !pageEditorSlashItems.length) return;
-      const rect = anchorEl.getBoundingClientRect();
-      menu.style.left = `${Math.max(16, Math.min(rect.left, window.innerWidth - 275))}px`;
-      menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - 210)}px`;
-      menu.classList.remove('hidden');
       menu.innerHTML = pageEditorSlashItems.map((item, idx) => `
         <button type="button" onmousedown="event.preventDefault(); executePageSlashMenuItem(${idx})"
           class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-left transition ${idx === pageEditorSlashIndex ? 'bg-neutral-700 text-white font-medium' : 'text-neutral-300 hover:bg-neutral-800'}">
-          <span class="w-5 text-center font-bold text-neutral-400">${item.icon}</span>
+          <span class="w-6 text-center font-bold text-neutral-400 shrink-0">${item.icon}</span>
           <span class="truncate">${escapeHtml(item.label)}</span>
         </button>
       `).join('');
+      menu.classList.remove('hidden');
+
+      const rect = anchorEl.getBoundingClientRect();
+      const menuHeight = Math.min(menu.scrollHeight || 260, 288);
+      const spaceBelow = window.innerHeight - rect.bottom - 16;
+      const left = Math.max(16, Math.min(rect.left, window.innerWidth - 275));
+
+      menu.style.left = `${left}px`;
+      if (spaceBelow < menuHeight && rect.top > menuHeight + 16) {
+        // Posicionar estrictamente encima de la línea activa para no tapar el texto
+        menu.style.top = `${Math.max(12, rect.top - menuHeight - 8)}px`;
+      } else {
+        menu.style.top = `${Math.min(rect.bottom + 6, window.innerHeight - menuHeight - 12)}px`;
+      }
     }
 
     function executePageSlashMenuItem(index) {
@@ -1999,17 +2871,36 @@
 
       if (item.kind === 'btype') {
         blk.type = item.type;
-        blk.blockStyle = item.style;
-        blk.text = (blk.text || '').replace(/(?:^|\s)\/[a-zA-ZáéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        blk.blockStyle = null;
+        blk.headingLevel = item.headingLevel || null;
+        blk.collapsed = false;
+        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        blk.text = cleanedText;
+        blk.html = escapeHtml(cleanedText);
         saveState();
         renderMainBody();
         setTimeout(() => {
           const el = document.querySelector(`[data-block-id="${blk.id}"]`);
-          if (el) el.focus();
+          if (el) { el.focus(); keepElementComfortablyVisible(el); }
         }, 15);
+      } else if (item.kind === 'table' || item.kind === 'divider') {
+        const cleanedText = (blk.text || '').replace(/(?:^|\s)\/[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*$/, '').trim();
+        if (!cleanedText) {
+          blk.type = item.kind;
+          blk.text = '';
+          blk.html = '';
+          if (item.kind === 'table') blk.tableData = createDefaultTableData(3, 3);
+          saveState();
+          renderMainBody();
+        } else {
+          blk.text = cleanedText;
+          blk.html = escapeHtml(cleanedText);
+          addPageBlock(item.pageId, item.kind, '', blk.id, false);
+        }
       } else if (item.kind === 'link_col' || item.kind === 'link_page') {
-        blk.text = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
-        blk.text = blk.text ? `${blk.text} @${item.name} ` : `@${item.name} `;
+        const cleanedText = (blk.text || '').replace(/(?:^|\s)@[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*$/, '').trim();
+        blk.text = cleanedText ? `${cleanedText} @${item.name} ` : `@${item.name} `;
+        blk.html = escapeHtml(blk.text);
         saveState();
         renderMainBody();
         setTimeout(() => {
@@ -2050,17 +2941,34 @@
       if (event.key === 'Enter' && !event.shiftKey) {
         event.preventDefault();
         const curBlk = state.entries.find(x => x.id === blockId);
-        const nextType = curBlk && curBlk.type === 'task' ? 'task' : 'note';
+        const curType = curBlk ? normalizeBlockType(curBlk) : 'paragraph';
+        const nextType = ['checkbox', 'bullet', 'numbered'].includes(curType) ? curType : 'paragraph';
         addPageBlock(pageId, nextType, '', blockId, true);
       } else if (event.key === 'Backspace') {
         const el = event.currentTarget;
         if (!(el.innerText || '').trim()) {
+          const curBlk = state.entries.find(x => x.id === blockId);
+          const curType = curBlk ? normalizeBlockType(curBlk) : 'paragraph';
+          // Si es lista/título vacío, primero convertirlo en párrafo normal
+          if (curBlk && curType !== 'paragraph') {
+            event.preventDefault();
+            curBlk.type = 'paragraph';
+            curBlk.blockStyle = null;
+            curBlk.headingLevel = null;
+            saveState();
+            renderMainBody();
+            setTimeout(() => {
+              const sameEl = document.querySelector(`[data-block-id="${blockId}"]`);
+              if (sameEl) sameEl.focus();
+            }, 15);
+            return;
+          }
           const pageBlocks = getActiveEntries().filter(ch => ch.parentId === pageId);
           if (pageBlocks.length > 1) {
             event.preventDefault();
             const pos = pageBlocks.findIndex(b => b.id === blockId);
             const prevBlk = pageBlocks[Math.max(0, pos - 1)];
-            deleteEntry(blockId);
+            deletePageBlock(blockId);
             if (prevBlk && prevBlk.id !== blockId) {
               setTimeout(() => {
                 const prevEl = document.querySelector(`[data-block-id="${prevBlk.id}"]`);
@@ -2361,7 +3269,7 @@
         if (filterDatePreset === 'week' && (!e.date || e.date < monIso || e.date > sunIso)) return false;
         if (filterDatePreset === 'month' && (!e.date || !e.date.startsWith(monthPrefix))) return false;
         if (filterDatePreset === 'nodate' && e.date) return false;
-        if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery)) return false;
+        if (searchQuery && !(e.text || '').toLowerCase().includes(searchQuery) && !(e.eventDesc || '').toLowerCase().includes(searchQuery)) return false;
         return true;
       });
     }
@@ -2615,15 +3523,18 @@
     function saveReflection(date, field, val) {
       if (!state.reflections[date]) state.reflections[date] = { mind: '', priority: '' };
       state.reflections[date][field] = val;
-      saveState();
+      scheduleLocalSave();
     }
 
     function updatePageField(id, field, val) {
       const pg = state.entries.find(e => e.id === id);
       if (!pg) return;
       pg[field] = val;
-      saveState();
-      if (field === 'text') renderHeader();
+      scheduleLocalSave();
+      if (field === 'text') {
+        const hTitle = document.getElementById('headerTitle');
+        if (hTitle) hTitle.textContent = val || 'Sin título';
+      }
     }
 
     function addHabit() {
@@ -2875,19 +3786,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderAll();
-      if (driveConfig.wasConnected) {
-        let attempts = 0;
-        const waitGis = setInterval(() => {
-          attempts++;
-          if (window.google && google.accounts && google.accounts.oauth2) {
-            clearInterval(waitGis);
-            connectGoogleDrive(true);
-          } else if (attempts > 25) {
-            clearInterval(waitGis);
-          }
-        }, 250);
-      }
     });
   </script>
-</body>
-</html>
+
+</body></html>
