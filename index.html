@@ -2726,6 +2726,7 @@
         for (const item of items) {
           if (item.type && item.type.startsWith('image/')) {
             event.preventDefault();
+            event.stopPropagation();
             const file = item.getAsFile();
             if (file) {
               const reader = new FileReader();
@@ -2743,6 +2744,7 @@
       }
 
       event.preventDefault();
+      event.stopPropagation();
       const plain = cd.getData('text/plain') || '';
       const trimmed = plain.trim();
 
@@ -3218,8 +3220,15 @@
       });
     }
 
+    let lastRenderedPageId = null;
+
     function renderMainBody() {
       const body = document.getElementById('mainBody');
+      const prevPageScroller = document.getElementById('pageBlocksScrollContainer');
+      const savedPageScrollTop = (prevPageScroller && currentView === 'page' && lastRenderedPageId === activePageId)
+        ? prevPageScroller.scrollTop
+        : null;
+
       const active = applySearchAndFilters(getActiveEntries().filter(e => !e.parentId));
 
       if (currentView === 'scale' && currentScale === 'day') {
@@ -3358,6 +3367,11 @@
         const pg = state.entries.find(e => e.id === activePageId);
         if (!pg) return;
         body.innerHTML = renderPageEditorView(pg);
+        lastRenderedPageId = activePageId;
+        if (savedPageScrollTop !== null) {
+          const nextPageScroller = document.getElementById('pageBlocksScrollContainer');
+          if (nextPageScroller) nextPageScroller.scrollTop = savedPageScrollTop;
+        }
       } else if (currentView === 'habits') {
         const refD = habitsMonthDate || new Date();
         const year = refD.getFullYear();
@@ -3741,7 +3755,7 @@
 
     // Permitir pegar imágenes o enlaces de imagen en la Hoja incluso sin foco dentro de un bloque
     document.addEventListener('paste', (event) => {
-      if (currentView !== 'page' || !activePageId || isUserActivelyEditing()) return;
+      if (event.defaultPrevented || currentView !== 'page' || !activePageId || isUserActivelyEditing()) return;
       const cd = event.clipboardData || window.clipboardData;
       if (!cd) return;
       if (cd.items) {
