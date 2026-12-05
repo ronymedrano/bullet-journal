@@ -443,6 +443,7 @@
 
   <input id="importJsonInput" type="file" accept="application/json" class="hidden" onchange="importLocalJsonBackup(event)">
   <input id="hiddenImageInput" type="file" accept="image/*" class="hidden" onchange="handleHiddenImageFile(event)">
+  <input id="paletteColorPicker" type="color" class="fixed opacity-0 pointer-events-none w-0 h-0" tabindex="-1">
   <div id="toastBox" class="fixed top-4 right-4 z-50 bg-neutral-900 text-neutral-100 text-xs px-4 py-2.5 rounded-2xl shadow-xl hidden">Listo</div>
 
   <script>
@@ -1058,6 +1059,35 @@
     let pageEditorSlashIndex = 0;
     let pageHighlightColor = '#854d0e';
     let activeTableCell = null; // { blockId, r, c }
+
+    const PALETTES_STORAGE_KEY = 'bujo_palettes_v1';
+    const DEFAULT_TEXT_PALETTE = ['#f5f5f5', '#a3a3a3', '#f87171', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'];
+    const DEFAULT_HIGHLIGHT_PALETTE = ['#854d0e', '#166534', '#075985', '#581c87', '#7f1d1d', '#9d174d', '#3f3f46'];
+    let customPalettes = loadCustomPalettes();
+    let savedEditorRange = null;
+
+    function loadCustomPalettes() {
+      try {
+        const raw = localStorage.getItem(PALETTES_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            text: Array.isArray(parsed.text) && parsed.text.length >= 7 ? parsed.text : [...DEFAULT_TEXT_PALETTE],
+            highlight: Array.isArray(parsed.highlight) && parsed.highlight.length >= 7 ? parsed.highlight : [...DEFAULT_HIGHLIGHT_PALETTE]
+          };
+        }
+      } catch (e) {}
+      return {
+        text: [...DEFAULT_TEXT_PALETTE],
+        highlight: [...DEFAULT_HIGHLIGHT_PALETTE]
+      };
+    }
+
+    function saveCustomPalettes() {
+      try {
+        localStorage.setItem(PALETTES_STORAGE_KEY, JSON.stringify(customPalettes));
+      } catch (e) {}
+    }
 
     function navigate(view, param = null) {
       flushPendingSave();
@@ -2195,8 +2225,8 @@
         }
       }
 
-      const quickTextColors = ['#f5f5f5', '#a3a3a3', '#f87171', '#fbbf24', '#34d399', '#38bdf8', '#c084fc'];
-      const quickHighlightColors = ['#854d0e', '#166534', '#075985', '#581c87', '#7f1d1d', '#3f3f46'];
+      const quickTextColors = customPalettes.text;
+      const quickHighlightColors = customPalettes.highlight;
 
       return `
         <div class="max-w-3xl w-full mx-auto flex flex-col flex-1 min-h-0">
@@ -2247,14 +2277,31 @@
 
               <!-- Colores rápidos de texto + selector libre -->
               <div class="flex items-center gap-1" title="Color de texto">
-                ${quickTextColors.map(col => `
-                  <button type="button" onmousedown="event.preventDefault(); execPageFormat('foreColor', '${col}')" title="Color de texto"
+                ${quickTextColors.map((col, idx) => `
+                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('text', ${idx}, this)"
+                    title="Con texto seleccionado: aplicar · Sin selección: cambiar este color"
                     class="w-4 h-4 rounded-full border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
                 `).join('')}
-                <label title="Elegir cualquier color de texto" class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">
-                  +
-                  <input type="color" value="#f5f5f5" oninput="execPageFormat('foreColor', this.value)" class="sr-only">
-                </label>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('text')"
+                  title="Elegir color personalizado de texto"
+                  class="w-5 h-5 rounded-full bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
+              </div>
+
+              <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
+
+              <!-- Resaltador con 7 colores predefinidos + quitar + selector libre -->
+              <div class="flex items-center gap-1" title="Color de resaltado">
+                <span class="text-[11px] text-neutral-500 mr-0.5 select-none">Resaltar:</span>
+                ${quickHighlightColors.map((col, idx) => `
+                  <button type="button" onmousedown="event.preventDefault(); handlePaletteSwatchClick('highlight', ${idx}, this)"
+                    title="Con texto seleccionado: resaltar · Sin selección: cambiar este color"
+                    class="w-4 h-4 rounded-md border border-neutral-700 hover:scale-110 transition" style="background-color:${col}"></button>
+                `).join('')}
+                <button type="button" onmousedown="event.preventDefault(); execPageFormat('hiliteColor', 'transparent')" title="Quitar resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[10px] text-neutral-400 hover:text-white flex items-center justify-center border border-neutral-700">✕</button>
+                <button type="button" onmousedown="event.preventDefault(); handlePalettePlusClick('highlight')"
+                  title="Elegir color personalizado de resaltado"
+                  class="w-5 h-5 rounded-md bg-[#242424] hover:bg-neutral-700 text-[11px] font-bold text-neutral-300 flex items-center justify-center cursor-pointer border border-neutral-700">+</button>
               </div>
 
               <span class="w-px h-5 bg-neutral-800 mx-0.5"></span>
@@ -2436,10 +2483,26 @@
       scheduleLocalSave();
     }
 
+    function insertPlainTextFast(plain) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) {
+        document.execCommand('insertText', false, plain);
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(plain);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+
     function handleTableCellPaste(event) {
       event.preventDefault();
       const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
-      document.execCommand('insertText', false, plain);
+      insertPlainTextFast(plain);
     }
 
     function addTableRow(blockId) {
@@ -2588,6 +2651,102 @@
       renderMainBody();
     }
 
+    function isSelectionInsidePageEditor(sel) {
+      if (!sel || !sel.rangeCount) return false;
+      const node = sel.anchorNode;
+      if (!node) return false;
+      const el = node.nodeType === 1 ? node : node.parentElement;
+      return Boolean(el && el.closest('[data-block-id]'));
+    }
+
+    function hasActivePageTextSelection() {
+      const sel = window.getSelection();
+      return Boolean(sel && !sel.isCollapsed && sel.toString().length > 0 && isSelectionInsidePageEditor(sel));
+    }
+
+    function openNativeColorPicker(initialColor, onPick, onFinish = null) {
+      const picker = document.getElementById('paletteColorPicker');
+      if (!picker) return;
+      picker.value = /^#[0-9a-fA-F]{6}$/.test(initialColor) ? initialColor : '#f5f5f5';
+      picker.oninput = (e) => onPick(e.target.value);
+      picker.onchange = (e) => {
+        onPick(e.target.value);
+        if (onFinish) onFinish(e.target.value);
+      };
+      picker.click();
+    }
+
+    function applyColorWithSavedRange(cmd, color) {
+      if (savedEditorRange) {
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(savedEditorRange);
+        }
+      }
+      execPageFormat(cmd, color);
+    }
+
+    function handlePaletteSwatchClick(kind, idx, btnEl) {
+      const arr = kind === 'highlight' ? customPalettes.highlight : customPalettes.text;
+      const currentColor = arr[idx] || '#f5f5f5';
+      const cmd = kind === 'highlight' ? 'hiliteColor' : 'foreColor';
+
+      if (hasActivePageTextSelection()) {
+        if (kind === 'highlight') pageHighlightColor = currentColor;
+        execPageFormat(cmd, currentColor);
+        return;
+      }
+
+      // Sin texto seleccionado: permitir personalizar este color en la paleta
+      openNativeColorPicker(
+        currentColor,
+        (newColor) => {
+          arr[idx] = newColor;
+          if (btnEl) btnEl.style.backgroundColor = newColor;
+          if (kind === 'highlight') pageHighlightColor = newColor;
+          saveCustomPalettes();
+        },
+        () => showToast('Color guardado en tu paleta')
+      );
+    }
+
+    function handlePalettePlusClick(kind) {
+      const cmd = kind === 'highlight' ? 'hiliteColor' : 'foreColor';
+      const arr = kind === 'highlight' ? customPalettes.highlight : customPalettes.text;
+      const hasSel = hasActivePageTextSelection();
+
+      if (hasSel) {
+        const sel = window.getSelection();
+        savedEditorRange = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+        openNativeColorPicker(
+          kind === 'highlight' ? pageHighlightColor : '#f5f5f5',
+          (newColor) => {
+            if (kind === 'highlight') pageHighlightColor = newColor;
+            applyColorWithSavedRange(cmd, newColor);
+          }
+        );
+      } else {
+        // Sin texto seleccionado: añadir o actualizar el último color de la paleta
+        openNativeColorPicker(
+          kind === 'highlight' ? pageHighlightColor : '#f5f5f5',
+          (newColor) => {
+            if (kind === 'highlight') pageHighlightColor = newColor;
+          },
+          (finalColor) => {
+            if (arr.length < 10) {
+              arr.push(finalColor);
+            } else {
+              arr[arr.length - 1] = finalColor;
+            }
+            saveCustomPalettes();
+            renderMainBody();
+            showToast('Color añadido a tu paleta');
+          }
+        );
+      }
+    }
+
     function execPageFormat(cmd, value = null) {
       try {
         document.execCommand(cmd, false, value);
@@ -2602,7 +2761,7 @@
     function syncPageBlockContent(blockId, el) {
       const blk = state.entries.find(x => x.id === blockId);
       if (!blk || !el) return;
-      blk.text = el.innerText || '';
+      blk.text = el.textContent || '';
       blk.html = el.innerHTML || '';
       scheduleLocalSave();
     }
@@ -2672,7 +2831,7 @@
     function handlePageBlockPaste(event, pageId, blockId) {
       event.preventDefault();
       const plain = (event.clipboardData || window.clipboardData).getData('text/plain') || '';
-      document.execCommand('insertText', false, plain);
+      insertPlainTextFast(plain);
       const el = event.currentTarget;
       syncPageBlockContent(blockId, el);
       keepElementComfortablyVisible(el);
@@ -2680,14 +2839,15 @@
 
     function handlePageBlockInput(event, pageId, blockId) {
       const el = event.currentTarget;
-      const text = el.innerText || '';
+      const fullText = el.textContent || '';
       syncPageBlockContent(blockId, el);
       keepElementComfortablyVisible(el);
 
       const menu = document.getElementById('pageBlockSlashMenu');
       if (!menu) return;
-      const slashMatch = text.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*)$/);
-      const atMatch = text.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
+      const tail = fullText.length > 80 ? fullText.slice(-80) : fullText;
+      const slashMatch = tail.match(/(?:^|\s)\/([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]*)$/);
+      const atMatch = tail.match(/(?:^|\s)@([a-zA-Z0-9áéíóúÁÉÍÓÚñÑ._-]*)$/);
 
       if (slashMatch) {
         const q = slashMatch[1].toLowerCase();
