@@ -1576,6 +1576,157 @@
     }
 
     // Editor de Hojas (Anytype-style)
+    const PAGE_SLASH_COMMANDS = [
+      { id: 'h1', badge: 'H1', label: 'Título 1', desc: 'Encabezado principal', keywords: 'h1 titulo 1 encabezado grande' },
+      { id: 'h2', badge: 'H2', label: 'Título 2', desc: 'Subtítulo de sección', keywords: 'h2 titulo 2 subtitulo' },
+      { id: 'h3', badge: 'H3', label: 'Título 3', desc: 'Encabezado mediano', keywords: 'h3 titulo 3' },
+      { id: 'h4', badge: 'H4', label: 'Título 4', desc: 'Encabezado pequeño', keywords: 'h4 titulo 4' },
+      { id: 'h5', badge: 'H5', label: 'Título 5', desc: 'Etiqueta destacada', keywords: 'h5 titulo 5' },
+      { id: 'h6', badge: 'H6', label: 'Título 6', desc: 'Subtítulo sutil', keywords: 'h6 titulo 6' },
+      { id: 'todo', badge: '☐', label: 'Casilla de tarea', desc: 'Lista de verificación', keywords: 'casilla tarea todo check checkbox' },
+      { id: 'bullet', badge: '•', label: 'Lista con viñetas', desc: 'Elemento con punto', keywords: 'viñeta vineta lista bullet punto' },
+      { id: 'numbered', badge: '1.', label: 'Lista numerada', desc: 'Elemento con número', keywords: 'numerada numero lista ordenada 1' },
+      { id: 'table', badge: '⊞', label: 'Tabla', desc: 'Insertar cuadrícula editable', keywords: 'tabla cuadro celdas' },
+      { id: 'image', badge: '🖼', label: 'Imagen', desc: 'Subir imagen a la hoja', keywords: 'imagen foto subir' },
+      { id: 'divider', badge: '—', label: 'Separador', desc: 'Línea divisoria horizontal', keywords: 'separador linea divisor hr' }
+    ];
+
+    let pageSlashState = { open: false, pageId: null, blockId: null, query: '', selectedIdx: 0 };
+
+    function normalizeTableCell(cell) {
+      if (cell && typeof cell === 'object') {
+        const rawHtml = cell.html !== undefined ? cell.html : (cell.text !== undefined ? escapeHtml(cell.text) : '');
+        return {
+          html: String(rawHtml || ''),
+          colspan: Math.max(1, Number(cell.colspan) || 1),
+          rowspan: Math.max(1, Number(cell.rowspan) || 1),
+          hidden: Boolean(cell.hidden)
+        };
+      }
+      return { html: String(cell || ''), colspan: 1, rowspan: 1, hidden: false };
+    }
+
+    function ensureNormalizedTable(b) {
+      if (!Array.isArray(b.tableData)) return [];
+      b.tableData = b.tableData.map(row => Array.isArray(row) ? row.map(normalizeTableCell) : []);
+      return b.tableData;
+    }
+
+    function closePageSlashMenu() {
+      pageSlashState.open = false;
+      const menu = document.getElementById('pageSlashMenu');
+      if (menu) menu.classList.add('hidden');
+    }
+
+    function getFilteredPageSlashCommands() {
+      const q = (pageSlashState.query || '').trim().toLowerCase();
+      if (!q) return PAGE_SLASH_COMMANDS;
+      return PAGE_SLASH_COMMANDS.filter(c =>
+        c.id.includes(q) || c.label.toLowerCase().includes(q) || c.keywords.includes(q)
+      );
+    }
+
+    function renderPageSlashMenuDOM(anchorEl) {
+      let menu = document.getElementById('pageSlashMenu');
+      if (!menu) {
+        menu = document.createElement('div');
+        menu.id = 'pageSlashMenu';
+        menu.className = 'hidden fixed z-50 w-64 max-h-72 overflow-y-auto bg-[#1f1f1f] border border-neutral-800 rounded-2xl p-1.5 shadow-2xl space-y-0.5';
+        document.body.appendChild(menu);
+      }
+
+      const cmds = getFilteredPageSlashCommands();
+      if (!pageSlashState.open || !cmds.length) {
+        menu.classList.add('hidden');
+        return;
+      }
+
+      if (pageSlashState.selectedIdx >= cmds.length) pageSlashState.selectedIdx = 0;
+      if (pageSlashState.selectedIdx < 0) pageSlashState.selectedIdx = cmds.length - 1;
+
+      menu.innerHTML = cmds.map((c, idx) => `
+        <button type="button" onmousedown="event.preventDefault(); applyPageSlashCommand('${c.id}')"
+          class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left transition ${idx === pageSlashState.selectedIdx ? 'bg-neutral-800 text-white' : 'text-neutral-300 hover:bg-neutral-800/70'}">
+          <span class="w-7 h-7 rounded-lg bg-[#2a2a2a] text-[11px] font-bold flex items-center justify-center shrink-0 text-neutral-200">${c.badge}</span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-xs font-medium leading-tight">${c.label}</span>
+            <span class="block text-[10px] text-neutral-500 truncate">${c.desc}</span>
+          </span>
+        </button>
+      `).join('');
+
+      if (anchorEl) {
+        const rect = anchorEl.getBoundingClientRect();
+        const menuHeight = Math.min(288, cmds.length * 46 + 16);
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const top = spaceBelow < menuHeight + 16 ? Math.max(12, rect.top - menuHeight - 6) : rect.bottom + 6;
+        const left = Math.min(window.innerWidth - 268, Math.max(12, rect.left));
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+      }
+      menu.classList.remove('hidden');
+    }
+
+    function applyPageSlashCommand(cmdId) {
+      const { pageId, blockId } = pageSlashState;
+      closePageSlashMenu();
+      const b = state.entries.find(x => x.id === blockId);
+      if (!b || !pageId) return;
+
+      // Limpiar el comando /... del bloque actual
+      b.text = '';
+      b.html = '';
+
+      if (cmdId === 'table') {
+        const idx = state.entries.findIndex(x => x.id === blockId);
+        const tblBlk = {
+          id: uid('blk'),
+          type: 'note',
+          blockKind: 'table',
+          status: 'open',
+          text: 'Tabla',
+          tableData: [
+            [normalizeTableCell('Columna 1'), normalizeTableCell('Columna 2'), normalizeTableCell('Columna 3')],
+            [normalizeTableCell(''), normalizeTableCell(''), normalizeTableCell('')],
+            [normalizeTableCell(''), normalizeTableCell(''), normalizeTableCell('')]
+          ],
+          parentId: pageId,
+          createdAt: Date.now()
+        };
+        state.entries.splice(idx + 1, 0, tblBlk);
+        b.deleted = true;
+        saveState();
+        renderMainBody();
+        return;
+      }
+
+      if (cmdId === 'image') {
+        saveState();
+        renderMainBody();
+        triggerImageUpload('page', pageId, null, null, blockId);
+        return;
+      }
+
+      if (cmdId === 'divider') {
+        b.blockKind = 'divider';
+        const idx = state.entries.findIndex(x => x.id === blockId);
+        const nextId = uid('blk');
+        state.entries.splice(idx + 1, 0, {
+          id: nextId, type: 'note', blockKind: 'paragraph', status: 'open', text: '', html: '', parentId: pageId, createdAt: Date.now()
+        });
+        saveState();
+        renderMainBody();
+        setTimeout(() => document.getElementById(`pageBlk_${nextId}`)?.focus(), 30);
+        return;
+      }
+
+      b.blockKind = cmdId;
+      if (cmdId === 'todo') b.status = 'open';
+      saveState();
+      renderMainBody();
+      setTimeout(() => document.getElementById(`pageBlk_${blockId}`)?.focus(), 30);
+    }
+
     function ensurePageBlocks(pageId) {
       let blocks = state.entries.filter(e => !e.deleted && e.parentId === pageId);
       if (!blocks.length) {
@@ -1587,8 +1738,16 @@
     }
 
     function renderPageEditorView(pg) {
+      closePageSlashMenu();
       const blocks = ensurePageBlocks(pg.id);
       const colId = getEntryCollectionIds(pg)[0] || '';
+      let numCounter = 0;
+      const blocksHtml = blocks.map(b => {
+        if (b.blockKind === 'numbered') numCounter++;
+        else numCounter = 0;
+        return renderPageBlock(pg.id, b, numCounter);
+      }).join('');
+
       return `
         <div class="max-w-3xl mx-auto flex flex-col gap-3">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1624,15 +1783,15 @@
           </div>
 
           <div id="pageBlocksScrollContainer" class="space-y-2 pt-2">
-            ${blocks.map(b => renderPageBlock(pg.id, b)).join('')}
+            ${blocksHtml}
           </div>
 
-          <button type="button" onclick="appendTextBlockInPage('${pg.id}')" class="text-left text-xs text-neutral-600 hover:text-neutral-400 py-3 px-1 transition">+ Clic aquí para añadir línea...</button>
+          <button type="button" onclick="appendTextBlockInPage('${pg.id}')" class="text-left text-xs text-neutral-600 hover:text-neutral-400 py-3 px-1 transition">+ Escribe / para insertar bloque o haz clic aquí para añadir línea...</button>
         </div>
       `;
     }
 
-    function renderPageBlock(pageId, b) {
+    function renderPageBlock(pageId, b, numIndex = 0) {
       if (b.image) {
         const sizeCls = b.imageSize === 'small' ? 'max-w-xs' : (b.imageSize === 'large' ? 'max-w-full' : 'max-w-md');
         return `
@@ -1648,6 +1807,7 @@
         `;
       }
       if (Array.isArray(b.tableData)) {
+        const rows = ensureNormalizedTable(b);
         return `
           <div class="bg-[#151515] rounded-2xl p-3 space-y-2 overflow-x-auto">
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -1655,16 +1815,27 @@
               <button type="button" onclick="modifyPageTable('${b.id}','delRow')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">- Fila</button>
               <button type="button" onclick="modifyPageTable('${b.id}','addCol')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">+ Col</button>
               <button type="button" onclick="modifyPageTable('${b.id}','delCol')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">- Col</button>
+              <span class="w-px h-3.5 bg-neutral-800 mx-0.5"></span>
+              <button type="button" onclick="modifyPageTable('${b.id}','mergeRight')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">Combinar →</button>
+              <button type="button" onclick="modifyPageTable('${b.id}','mergeDown')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">Combinar ↓</button>
+              <button type="button" onclick="modifyPageTable('${b.id}','splitCell')" class="px-2 py-1 rounded-lg bg-[#222] text-neutral-300 hover:text-white">Dividir</button>
               <button type="button" onclick="deletePageBlock('${b.id}')" class="px-2 py-1 rounded-lg bg-red-500/15 text-red-400 ml-auto">Eliminar tabla</button>
             </div>
             <table class="page-table">
               <tbody>
-                ${b.tableData.map((row, rIdx) => `
+                ${rows.map((row, rIdx) => `
                   <tr>
-                    ${row.map((cell, cIdx) => `
-                      <td contenteditable="true" onfocus="activeTableCell={blockId:'${b.id}',r:${rIdx},c:${cIdx}}"
-                        oninput="updateTableCell('${b.id}',${rIdx},${cIdx},this.innerHTML)">${cell || ''}</td>
-                    `).join('')}
+                    ${row.map((cell, cIdx) => {
+                      if (cell.hidden) return '';
+                      const isActive = activeTableCell && activeTableCell.blockId === b.id && activeTableCell.r === rIdx && activeTableCell.c === cIdx;
+                      return `
+                        <td contenteditable="true"
+                          colspan="${cell.colspan}" rowspan="${cell.rowspan}"
+                          class="${isActive ? 'active-cell' : ''}"
+                          onfocus="activeTableCell={blockId:'${b.id}',r:${rIdx},c:${cIdx}}; document.querySelectorAll('.page-table td.active-cell').forEach(el=>el.classList.remove('active-cell')); this.classList.add('active-cell');"
+                          oninput="updateTableCell('${b.id}',${rIdx},${cIdx},this)">${cell.html || ''}</td>
+                      `;
+                    }).join('')}
                   </tr>
                 `).join('')}
               </tbody>
@@ -1672,20 +1843,65 @@
           </div>
         `;
       }
-      const isHeading = b.blockKind === 'heading';
-      const isTodo = b.blockKind === 'todo';
+      if (b.blockKind === 'divider') {
+        return `
+          <div class="group flex items-center gap-2 py-2">
+            <hr class="flex-1 border-neutral-800">
+            <button type="button" onclick="deletePageBlock('${b.id}')" title="Eliminar separador" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-600 hover:text-red-400 px-1 transition">✕</button>
+          </div>
+        `;
+      }
+
+      const kind = b.blockKind || 'paragraph';
+      const isTodo = kind === 'todo';
+      const isBullet = kind === 'bullet';
+      const isNumbered = kind === 'numbered';
+      const styleMap = {
+        h1: 'text-2xl sm:text-3xl font-bold text-white pt-2',
+        h2: 'text-xl sm:text-2xl font-bold text-white pt-1.5',
+        heading: 'text-xl font-bold text-white pt-1.5',
+        h3: 'text-lg font-semibold text-white pt-1',
+        h4: 'text-base font-semibold text-neutral-100 pt-0.5',
+        h5: 'text-sm font-semibold text-neutral-200 uppercase tracking-wide pt-0.5',
+        h6: 'text-xs font-semibold text-neutral-400 uppercase tracking-wider pt-0.5',
+        paragraph: 'text-sm text-neutral-200',
+        todo: 'text-sm text-neutral-200',
+        bullet: 'text-sm text-neutral-200',
+        numbered: 'text-sm text-neutral-200'
+      };
+      const textCls = styleMap[kind] || styleMap.paragraph;
+      const placeholderMap = {
+        h1: 'Título 1', h2: 'Título 2', heading: 'Título', h3: 'Título 3',
+        h4: 'Título 4', h5: 'Título 5', h6: 'Título 6',
+        todo: 'Tarea...', bullet: 'Elemento de lista...', numbered: 'Elemento numerado...'
+      };
+      const placeholder = placeholderMap[kind] || "Escribe '/' para comandos...";
+
       return `
         <div class="group flex items-start gap-2 rounded-xl px-1.5 py-0.5 hover:bg-[#161616]/60 transition">
-          ${isTodo ? `<button type="button" onclick="cycleEntryStatus('${b.id}')" class="mt-1 text-neutral-300 hover:text-white">${getBulletSymbol({ type: 'task', status: b.status })}</button>` : ''}
+          ${isTodo ? `
+            <button type="button" onclick="togglePageTodoBlock('${b.id}')" class="mt-0.5 w-5 h-5 rounded-md border ${b.status === 'done' ? 'bg-neutral-200 border-neutral-200 text-neutral-950' : 'border-neutral-600 text-transparent hover:border-neutral-400'} flex items-center justify-center text-[11px] font-bold shrink-0 transition">✓</button>
+          ` : ''}
+          ${isBullet ? `<span class="mt-0.5 w-4 text-center text-neutral-400 shrink-0 select-none">•</span>` : ''}
+          ${isNumbered ? `<span class="mt-0.5 min-w-[20px] text-right text-xs text-neutral-400 shrink-0 select-none">${numIndex}.</span>` : ''}
           <div id="pageBlk_${b.id}" contenteditable="true"
             onfocus="activePageBlockId='${b.id}'"
-            oninput="updatePageBlockHtml('${b.id}', this)"
-            onkeydown="handlePageBlockKeydown(event, '${pageId}', '${b.id}')"
-            data-placeholder="Escribe aquí..."
-            class="flex-1 min-w-0 focus:outline-none leading-relaxed break-words ${isHeading ? 'text-lg font-bold text-white' : 'text-sm text-neutral-200'} ${isTodo && b.status === 'done' ? 'line-through text-neutral-500' : ''}">${b.html || escapeHtml(b.text || '')}</div>
+            onblur="setTimeout(() => { if (pageSlashState.blockId === '${b.id}') closePageSlashMenu(); }, 140)"
+            oninput="handlePageBlockInput('${pageId}', '${b.id}', this)"
+            onkeydown="handlePageBlockKeydown(event, '${pageId}', '${b.id}', this)"
+            data-placeholder="${placeholder}"
+            class="flex-1 min-w-0 focus:outline-none leading-relaxed break-words ${textCls} ${isTodo && b.status === 'done' ? 'line-through text-neutral-500' : ''}">${b.html || escapeHtml(b.text || '')}</div>
           <button type="button" onclick="deletePageBlock('${b.id}')" title="Eliminar bloque" class="opacity-0 group-hover:opacity-100 text-xs text-neutral-600 hover:text-red-400 px-1 pt-0.5 transition">✕</button>
         </div>
       `;
+    }
+
+    function togglePageTodoBlock(blockId) {
+      const b = state.entries.find(x => x.id === blockId);
+      if (!b) return;
+      b.status = b.status === 'done' ? 'open' : 'done';
+      saveState();
+      renderMainBody();
     }
 
     function updatePageCollection(pageId, colId) {
@@ -1733,17 +1949,85 @@
       scheduleLocalSave();
     }
 
-    function handlePageBlockKeydown(e, pageId, blockId) {
+    function handlePageBlockInput(pageId, blockId, el) {
+      updatePageBlockHtml(blockId, el);
+      const raw = (el.innerText || '').replace(/\u00A0/g, ' ');
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('/')) {
+        pageSlashState = {
+          open: true,
+          pageId,
+          blockId,
+          query: trimmed.slice(1),
+          selectedIdx: 0
+        };
+        renderPageSlashMenuDOM(el);
+      } else if (pageSlashState.open && pageSlashState.blockId === blockId) {
+        closePageSlashMenu();
+      }
+    }
+
+    function handlePageBlockKeydown(e, pageId, blockId, el) {
+      if (pageSlashState.open && pageSlashState.blockId === blockId) {
+        const cmds = getFilteredPageSlashCommands();
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          pageSlashState.selectedIdx = (pageSlashState.selectedIdx + 1) % Math.max(1, cmds.length);
+          renderPageSlashMenuDOM(el);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          pageSlashState.selectedIdx = (pageSlashState.selectedIdx - 1 + cmds.length) % Math.max(1, cmds.length);
+          renderPageSlashMenuDOM(el);
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = cmds[pageSlashState.selectedIdx];
+          if (chosen) applyPageSlashCommand(chosen.id);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closePageSlashMenu();
+          return;
+        }
+      }
+
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
+        const curBlk = state.entries.find(x => x.id === blockId);
+        const curKind = curBlk?.blockKind || 'paragraph';
+        const isEmpty = (el.innerText || '').trim() === '';
+
+        // Si presiona Enter en una lista/casilla vacía, vuelve a párrafo normal
+        if (isEmpty && ['todo', 'bullet', 'numbered'].includes(curKind)) {
+          curBlk.blockKind = 'paragraph';
+          saveState();
+          renderMainBody();
+          setTimeout(() => document.getElementById(`pageBlk_${blockId}`)?.focus(), 30);
+          return;
+        }
+
+        const nextKind = ['todo', 'bullet', 'numbered'].includes(curKind) ? curKind : 'paragraph';
         const newId = uid('blk');
         const idx = state.entries.findIndex(x => x.id === blockId);
-        const newBlk = { id: newId, type: 'note', blockKind: 'paragraph', status: 'open', text: '', html: '', parentId: pageId, createdAt: Date.now() };
+        const newBlk = { id: newId, type: 'note', blockKind: nextKind, status: 'open', text: '', html: '', parentId: pageId, createdAt: Date.now() };
         state.entries.splice(idx + 1, 0, newBlk);
         saveState();
         renderMainBody();
         setTimeout(() => document.getElementById(`pageBlk_${newId}`)?.focus(), 30);
-      } else if (e.key === 'Backspace' && e.currentTarget.innerText.trim() === '') {
+      } else if (e.key === 'Backspace' && (el.innerText || '').trim() === '') {
+        const curBlk = state.entries.find(x => x.id === blockId);
+        if (curBlk && curBlk.blockKind && curBlk.blockKind !== 'paragraph') {
+          e.preventDefault();
+          curBlk.blockKind = 'paragraph';
+          saveState();
+          renderMainBody();
+          setTimeout(() => document.getElementById(`pageBlk_${blockId}`)?.focus(), 30);
+          return;
+        }
         const siblings = state.entries.filter(x => !x.deleted && x.parentId === pageId);
         if (siblings.length > 1) {
           e.preventDefault();
@@ -1784,7 +2068,11 @@
         blockKind: 'table',
         status: 'open',
         text: 'Tabla',
-        tableData: [['Columna 1', 'Columna 2', 'Columna 3'], ['', '', ''], ['', '', '']],
+        tableData: [
+          [normalizeTableCell('Columna 1'), normalizeTableCell('Columna 2'), normalizeTableCell('Columna 3')],
+          [normalizeTableCell(''), normalizeTableCell(''), normalizeTableCell('')],
+          [normalizeTableCell(''), normalizeTableCell(''), normalizeTableCell('')]
+        ],
         parentId: pageId,
         createdAt: Date.now()
       });
@@ -1792,21 +2080,90 @@
       renderMainBody();
     }
 
-    function updateTableCell(blockId, r, c, html) {
+    function updateTableCell(blockId, r, c, tdEl) {
       const b = state.entries.find(x => x.id === blockId);
       if (!b || !Array.isArray(b.tableData) || !b.tableData[r]) return;
-      b.tableData[r][c] = html;
+      const cell = normalizeTableCell(b.tableData[r][c]);
+      cell.html = tdEl.innerHTML;
+      b.tableData[r][c] = cell;
       scheduleLocalSave();
     }
 
     function modifyPageTable(blockId, action) {
       const b = state.entries.find(x => x.id === blockId);
       if (!b || !Array.isArray(b.tableData)) return;
-      const cols = b.tableData[0]?.length || 2;
-      if (action === 'addRow') b.tableData.push(Array(cols).fill(''));
-      else if (action === 'delRow' && b.tableData.length > 1) b.tableData.pop();
-      else if (action === 'addCol') b.tableData.forEach(r => r.push(''));
-      else if (action === 'delCol' && cols > 1) b.tableData.forEach(r => r.pop());
+      const rows = ensureNormalizedTable(b);
+      const numRows = rows.length;
+      const numCols = rows[0]?.length || 2;
+
+      if (action === 'addRow') {
+        rows.push(Array.from({ length: numCols }, () => normalizeTableCell('')));
+      } else if (action === 'delRow' && numRows > 1) {
+        rows.pop();
+        rows.forEach((row, rIdx) => row.forEach(cell => {
+          if (rIdx + cell.rowspan > rows.length) cell.rowspan = Math.max(1, rows.length - rIdx);
+        }));
+      } else if (action === 'addCol') {
+        rows.forEach(r => r.push(normalizeTableCell('')));
+      } else if (action === 'delCol' && numCols > 1) {
+        rows.forEach(r => {
+          r.pop();
+          r.forEach((cell, cIdx) => {
+            if (cIdx + cell.colspan > r.length) cell.colspan = Math.max(1, r.length - cIdx);
+          });
+        });
+      } else if (action === 'mergeRight' || action === 'mergeDown' || action === 'splitCell') {
+        if (!activeTableCell || activeTableCell.blockId !== blockId) {
+          showToast('Selecciona una celda primero');
+          return;
+        }
+        const { r, c } = activeTableCell;
+        const cell = rows[r]?.[c];
+        if (!cell || cell.hidden) return;
+
+        if (action === 'mergeRight') {
+          const nextC = c + cell.colspan;
+          const neighbor = rows[r]?.[nextC];
+          if (!neighbor || neighbor.hidden || neighbor.rowspan !== cell.rowspan) {
+            showToast('No se puede combinar a la derecha');
+            return;
+          }
+          if (neighbor.html) cell.html = cell.html ? `${cell.html} ${neighbor.html}` : neighbor.html;
+          const addSpan = neighbor.colspan;
+          for (let rr = r; rr < r + cell.rowspan; rr++) {
+            for (let cc = nextC; cc < nextC + addSpan; cc++) {
+              if (rows[rr]?.[cc]) rows[rr][cc] = { html: '', colspan: 1, rowspan: 1, hidden: true };
+            }
+          }
+          cell.colspan += addSpan;
+        } else if (action === 'mergeDown') {
+          const nextR = r + cell.rowspan;
+          const neighbor = rows[nextR]?.[c];
+          if (!neighbor || neighbor.hidden || neighbor.colspan !== cell.colspan) {
+            showToast('No se puede combinar hacia abajo');
+            return;
+          }
+          if (neighbor.html) cell.html = cell.html ? `${cell.html}<br>${neighbor.html}` : neighbor.html;
+          const addSpan = neighbor.rowspan;
+          for (let rr = nextR; rr < nextR + addSpan; rr++) {
+            for (let cc = c; cc < c + cell.colspan; cc++) {
+              if (rows[rr]?.[cc]) rows[rr][cc] = { html: '', colspan: 1, rowspan: 1, hidden: true };
+            }
+          }
+          cell.rowspan += addSpan;
+        } else if (action === 'splitCell') {
+          if (cell.colspan === 1 && cell.rowspan === 1) return;
+          for (let rr = r; rr < r + cell.rowspan; rr++) {
+            for (let cc = c; cc < c + cell.colspan; cc++) {
+              if (rows[rr]?.[cc]) {
+                rows[rr][cc].colspan = 1;
+                rows[rr][cc].rowspan = 1;
+                rows[rr][cc].hidden = false;
+              }
+            }
+          }
+        }
+      }
       saveState();
       renderMainBody();
     }
