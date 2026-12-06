@@ -3780,7 +3780,7 @@
         const todayIso = toIsoDate(new Date());
 
         body.innerHTML = `
-          <div class="max-w-5xl space-y-5">
+          <div class="max-w-6xl space-y-4">
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <div class="flex-1 flex items-center gap-2">
                 <input id="newHabitInput" type="text" placeholder="Nuevo hábito..." onkeydown="if(event.key==='Enter') addHabit()"
@@ -3795,7 +3795,7 @@
             </div>
 
             ${state.habits.length ? `
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
                 ${state.habits.map(h => {
                   const logs = h.logs || {};
                   const monthCount = Object.keys(logs).filter(k => k.startsWith(monthPrefix) && logs[k]).length;
@@ -3806,34 +3806,34 @@
                     const isToday = iso === todayIso;
                     cellsHtml += `
                       <button type="button" onclick="toggleHabitDay('${h.id}', '${iso}')" title="${iso}"
-                        class="aspect-square rounded-xl text-[11px] font-semibold flex items-center justify-center transition ${done ? 'bg-neutral-100 text-neutral-950 shadow-sm' : 'bg-[#212121] text-neutral-400 hover:bg-neutral-700 hover:text-white'} ${isToday && !done ? 'ring-1 ring-neutral-500' : ''}">
+                        class="aspect-square rounded-lg text-[10px] font-semibold flex items-center justify-center transition ${done ? 'bg-neutral-100 text-neutral-950 shadow-sm' : 'bg-[#212121] text-neutral-400 hover:bg-neutral-700 hover:text-white'} ${isToday && !done ? 'ring-1 ring-neutral-500' : ''}">
                         ${d}
                       </button>
                     `;
                   }
                   return `
-                    <div class="bg-[#161616] rounded-3xl p-4 sm:p-5 space-y-3.5">
-                      <div class="flex items-center justify-between gap-2">
+                    <div class="bg-[#161616] rounded-2xl p-3.5 space-y-2.5">
+                      <div class="flex items-center justify-between gap-1.5">
                         <button type="button" onclick="openHabitHistoryModal('${h.id}')" title="Ver historial anual"
-                          class="text-left text-base font-bold text-white hover:text-neutral-300 truncate transition">
+                          class="text-left text-sm font-semibold text-white hover:text-neutral-300 truncate transition min-w-0">
                           ${escapeHtml(h.name)}
                         </button>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                          <span class="text-[11px] text-neutral-500 mr-1">${monthCount}/${daysInMonth}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="text-[10px] text-neutral-500">${monthCount}/${daysInMonth}</span>
                           <button type="button" onclick="openHabitHistoryModal('${h.id}')" title="Historial anual"
-                            class="px-2.5 py-1 rounded-xl bg-[#222222] hover:bg-neutral-700 text-[11px] text-neutral-300 hover:text-white transition">
+                            class="px-2 py-0.5 rounded-lg bg-[#222222] hover:bg-neutral-700 text-[10px] text-neutral-300 hover:text-white transition">
                             Historial
                           </button>
                           <button type="button" onclick="deleteHabit('${h.id}')" title="Eliminar hábito"
-                            class="w-7 h-7 rounded-xl hover:bg-red-500/15 text-xs text-neutral-500 hover:text-red-400 flex items-center justify-center transition">
+                            class="w-6 h-6 rounded-lg hover:bg-red-500/15 text-[11px] text-neutral-500 hover:text-red-400 flex items-center justify-center transition">
                             ✕
                           </button>
                         </div>
                       </div>
-                      <div class="grid grid-cols-7 gap-1.5 text-center text-[10px] font-medium text-neutral-600">
+                      <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-medium text-neutral-600">
                         <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
                       </div>
-                      <div class="grid grid-cols-7 gap-1.5">
+                      <div class="grid grid-cols-7 gap-1">
                         ${cellsHtml}
                       </div>
                     </div>
