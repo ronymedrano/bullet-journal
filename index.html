@@ -4020,6 +4020,7 @@
       collection,
       doc,
       setDoc,
+      deleteDoc,
       onSnapshot,
       writeBatch
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -4043,6 +4044,8 @@
     let currentUser = null;
     let unsubscribers = [];
     let pushTimer = null;
+    let isPushing = false;
+    let pendingPush = false;
     let lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
     let lastSyncTimeStr = '—';
     let isApplyingRemote = false;
@@ -4117,7 +4120,7 @@
         if (forceSyncBtn) forceSyncBtn.classList.add('hidden');
       }
 
-      // Punto silencioso de estado (verde = al día, ámbar = guardando, gris = offline / desconectado)
+      // Punto silencioso de estado (verde = al día, ámbar = guardando, rojo = error, gris = offline / desconectado)
       if (effectiveStatus === 'syncing') {
         dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse ring-2 ring-[#121212]';
         if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
@@ -4128,6 +4131,11 @@
         if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-neutral-500 shrink-0';
         if (accSub && currentUser) accSub.textContent = 'Sin conexión (guardado local)';
         if (mStatus) mStatus.textContent = 'Sin conexión';
+      } else if (effectiveStatus === 'error') {
+        dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-[#121212]';
+        if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
+        if (accSub && currentUser) accSub.textContent = detail || 'Error al sincronizar';
+        if (mStatus) mStatus.textContent = detail || 'Error al sincronizar';
       } else if (effectiveStatus === 'connected') {
         dot.className = 'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-[#121212]';
         if (modalDot) modalDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shrink-0';
@@ -4151,6 +4159,13 @@
     window.addEventListener('offline', () => {
       if (currentUser) setCloudUi('offline');
     });
+    window.addEventListener('visibilitychange', () => {
+      if (document.hidden && currentUser && pushTimer) {
+        clearTimeout(pushTimer);
+        pushTimer = null;
+        pushDiffToFirestore(false, false);
+      }
+    });
 
     function userColRef(colName) {
       return collection(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName);
@@ -4160,8 +4175,75 @@
       return doc(fbDb, 'artifacts', APP_ID, 'users', currentUser.uid, colName, docId);
     }
 
-    function cleanDocData(obj) {
-      return JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
+    // Serialización determinística para evitar falsas diferencias por orden de claves
+    function stableStringify(val) {
+      if (val === null || typeof val !== 'object') return JSON.stringify(val);
+      if (Array.isArray(val)) return '[' + val.map(stableStringify).join(',') + ']';
+      const keys = Object.keys(val).sort();
+      return '{' + keys.map(k => JSON.stringify(k) + ':' + stableStringify(val[k])).join(',') + '}';
+    }
+
+    // Convierte estructuras no soportadas por Firestore (como arrays anidados en tableData)
+    function serializeForFirestore(obj) {
+      const clean = JSON.parse(JSON.stringify(obj, (k, v) => (v === undefined ? null : v)));
+      if (Array.isArray(clean.tableData)) {
+        clean.tableDataJson = JSON.stringify(clean.tableData);
+        delete clean.tableData;
+      }
+      return clean;
+    }
+
+    function deserializeFromFirestore(data) {
+      const out = { ...data };
+      if (typeof out.tableDataJson === 'string') {
+        try {
+          out.tableData = JSON.parse(out.tableDataJson);
+        } catch (e) {
+          out.tableData = [];
+        }
+        delete out.tableDataJson;
+      }
+      return out;
+    }
+
+    // Comprime imágenes Base64 que superen el límite seguro de Firestore (~750 KB)
+    function compressImageToLimit(dataUrl, maxChars = 720000) {
+      return new Promise((resolve) => {
+        if (!dataUrl || !dataUrl.startsWith('data:image/') || dataUrl.length <= maxChars) {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          try {
+            let maxDim = 1100;
+            let quality = 0.72;
+            let result = dataUrl;
+            for (let attempt = 0; attempt < 5; attempt++) {
+              let { width, height } = img;
+              if (width > maxDim || height > maxDim) {
+                const ratio = Math.min(maxDim / width, maxDim / height);
+                width = Math.max(1, Math.round(width * ratio));
+                height = Math.max(1, Math.round(height * ratio));
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, width, height);
+              result = canvas.toDataURL('image/jpeg', quality);
+              if (result.length <= maxChars) break;
+              maxDim = Math.round(maxDim * 0.75);
+              quality = Math.max(0.4, quality - 0.12);
+            }
+            resolve(result);
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
     }
 
     function markSyncTime() {
@@ -4180,6 +4262,7 @@
 
       const handleSnapshotError = (err) => {
         console.error('Firestore snapshot error:', err);
+        setCloudUi('error', 'Error de lectura en la nube');
       };
 
       const mergeCollectionSnapshot = (colName, snap) => {
@@ -4187,12 +4270,12 @@
 
         if (colName === 'reflections') {
           snap.forEach((docSnap) => {
-            const data = docSnap.data();
+            const data = deserializeFromFirestore(docSnap.data());
             const id = docSnap.id;
             const cur = state.reflections[id];
             const remTs = Number(data.updatedAt || 0);
             const locTs = Number(cur?.updatedAt || 0);
-            lastSyncedMap.reflections[id] = JSON.stringify(cleanDocData(data));
+            lastSyncedMap.reflections[id] = stableStringify(serializeForFirestore({ id, mind: data.mind || '', priority: data.priority || '', updatedAt: remTs }));
             if (!cur || remTs > locTs) {
               state.reflections[id] = { mind: data.mind || '', priority: data.priority || '', updatedAt: remTs };
               changed = true;
@@ -4200,9 +4283,23 @@
           });
         } else {
           if (!Array.isArray(state[colName])) state[colName] = [];
+
+          // Sincronizar eliminaciones reales de colecciones y hábitos
+          if (colName === 'collections' || colName === 'habits') {
+            snap.docChanges().forEach((chg) => {
+              if (chg.type === 'removed') {
+                const remId = chg.doc.id;
+                const prevLen = state[colName].length;
+                state[colName] = state[colName].filter(x => x.id !== remId);
+                delete lastSyncedMap[colName][remId];
+                if (state[colName].length !== prevLen) changed = true;
+              }
+            });
+          }
+
           snap.forEach((docSnap) => {
-            const data = { ...docSnap.data(), id: docSnap.id };
-            lastSyncedMap[colName][data.id] = JSON.stringify(cleanDocData(data));
+            const data = deserializeFromFirestore({ ...docSnap.data(), id: docSnap.id });
+            lastSyncedMap[colName][data.id] = stableStringify(serializeForFirestore(data));
             const idx = state[colName].findIndex(x => x.id === data.id);
             if (idx === -1) {
               if (colName === 'collections' && data.collapsed === undefined) data.collapsed = true;
@@ -4255,35 +4352,59 @@
 
     async function pushDiffToFirestore(forceAll = false, notify = false) {
       if (!fbDb || !currentUser || isApplyingRemote) return;
+      if (isPushing) {
+        pendingPush = true;
+        return;
+      }
+      isPushing = true;
       setCloudUi('syncing');
 
       try {
         const ops = [];
+        const deleteOps = [];
         const nowTs = Date.now();
 
-        const collectArrayOps = (colName) => {
+        const collectArrayOps = async (colName) => {
           const list = Array.isArray(state[colName]) ? state[colName] : [];
-          list.forEach((item) => {
-            if (!item || !item.id) return;
-            const clean = cleanDocData(item);
+          const currentIds = new Set();
+
+          for (const item of list) {
+            if (!item || !item.id) continue;
+            currentIds.add(item.id);
+            const clean = serializeForFirestore(item);
             const prevStr = lastSyncedMap[colName][item.id];
-            const curStr = JSON.stringify(clean);
+            const curStr = stableStringify(clean);
             if (forceAll || prevStr !== curStr) {
+              // Asegurar que las imágenes Base64 quepan dentro del límite de 1 MB de Firestore
+              if (typeof clean.image === 'string' && clean.image.startsWith('data:image/') && curStr.length > 780000) {
+                const compressed = await compressImageToLimit(clean.image, 700000);
+                clean.image = compressed;
+                item.image = compressed;
+              }
               clean.updatedAt = nowTs;
               item.updatedAt = nowTs;
               ops.push({ colName, id: item.id, data: clean });
             }
-          });
+          }
+
+          // Eliminar en Firestore colecciones o hábitos que se borraron localmente
+          if (colName === 'collections' || colName === 'habits') {
+            Object.keys(lastSyncedMap[colName]).forEach((syncedId) => {
+              if (!currentIds.has(syncedId)) {
+                deleteOps.push({ colName, id: syncedId });
+              }
+            });
+          }
         };
 
-        collectArrayOps('collections');
-        collectArrayOps('entries');
-        collectArrayOps('habits');
+        await collectArrayOps('collections');
+        await collectArrayOps('entries');
+        await collectArrayOps('habits');
 
         Object.entries(state.reflections || {}).forEach(([dateKey, val]) => {
-          const clean = cleanDocData({ id: dateKey, mind: val.mind || '', priority: val.priority || '', updatedAt: val.updatedAt || nowTs });
+          const clean = serializeForFirestore({ id: dateKey, mind: val.mind || '', priority: val.priority || '', updatedAt: val.updatedAt || nowTs });
           const prevStr = lastSyncedMap.reflections[dateKey];
-          const curStr = JSON.stringify(clean);
+          const curStr = stableStringify(clean);
           if (forceAll || prevStr !== curStr) {
             clean.updatedAt = nowTs;
             state.reflections[dateKey].updatedAt = nowTs;
@@ -4291,29 +4412,71 @@
           }
         });
 
-        // Escribir en lotes de máximo 400 operaciones (límite Firestore: 500)
-        for (let i = 0; i < ops.length; i += 400) {
-          const chunk = ops.slice(i, i + 400);
-          const batch = writeBatch(fbDb);
-          chunk.forEach(op => {
-            batch.set(userDocRef(op.colName, op.id), op.data, { merge: true });
-          });
-          await batch.commit();
-          chunk.forEach(op => {
-            lastSyncedMap[op.colName][op.id] = JSON.stringify(op.data);
-          });
+        let syncedCount = 0;
+        let failedCount = 0;
+
+        // Lotes pequeños de 40 documentos para nunca exceder el límite de 10 MB por solicitud
+        for (let i = 0; i < ops.length; i += 40) {
+          const chunk = ops.slice(i, i + 40);
+          try {
+            const batch = writeBatch(fbDb);
+            chunk.forEach(op => {
+              batch.set(userDocRef(op.colName, op.id), op.data, { merge: true });
+            });
+            await batch.commit();
+            chunk.forEach(op => {
+              lastSyncedMap[op.colName][op.id] = stableStringify(op.data);
+              syncedCount++;
+            });
+          } catch (batchErr) {
+            console.warn('Lote falló, reintentando documento por documento:', batchErr);
+            // Respaldo individual: un documento problemático nunca bloquea a los demás
+            for (const op of chunk) {
+              try {
+                await setDoc(userDocRef(op.colName, op.id), op.data, { merge: true });
+                lastSyncedMap[op.colName][op.id] = stableStringify(op.data);
+                syncedCount++;
+              } catch (docErr) {
+                failedCount++;
+                console.error(`Error subiendo ${op.colName}/${op.id}:`, docErr);
+              }
+            }
+          }
         }
 
-        if (ops.length > 0) {
+        // Ejecutar eliminaciones pendientes
+        for (const del of deleteOps) {
+          try {
+            await deleteDoc(userDocRef(del.colName, del.id));
+            delete lastSyncedMap[del.colName][del.id];
+            syncedCount++;
+          } catch (e) {
+            console.error(`Error eliminando ${del.colName}/${del.id}:`, e);
+          }
+        }
+
+        if (syncedCount > 0) {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
-        markSyncTime();
-        setCloudUi('connected');
-        if (notify) showToast(ops.length ? `Sincronizados ${ops.length} elementos en la nube` : 'Todo ya está al día en la nube');
+
+        if (failedCount > 0) {
+          setCloudUi('error', `${failedCount} elemento(s) sin subir`);
+          if (notify) showToast(`Se sincronizaron ${syncedCount}, pero ${failedCount} fallaron (revisa tamaño de imagen).`);
+        } else {
+          markSyncTime();
+          setCloudUi('connected');
+          if (notify) showToast(syncedCount ? `Sincronizados ${syncedCount} elementos en la nube` : 'Todo ya está al día en la nube');
+        }
       } catch (e) {
         console.error('Error subiendo a Firestore:', e);
-        setCloudUi('connected');
-        if (notify) showToast('Error al subir a la nube: revisa las reglas de Firestore');
+        setCloudUi('error', 'Error al sincronizar');
+        if (notify) showToast('Error al subir a la nube: revisa tu conexión o reglas de Firestore');
+      } finally {
+        isPushing = false;
+        if (pendingPush) {
+          pendingPush = false;
+          setTimeout(() => pushDiffToFirestore(false, false), 300);
+        }
       }
     }
 
