@@ -1244,7 +1244,7 @@
         const c = state.collections.find(x => x.id === cid);
         return c ? `<button type="button" onclick="event.stopPropagation(); navigate('collection','${c.id}')" class="px-2 py-0.5 rounded-full bg-[#242424] text-[10px] text-neutral-400 hover:text-white transition">@${escapeHtml(c.name)}</button>` : '';
       }).join('');
-      const children = getActiveEntries().filter(ch => ch.parentId === e.id);
+      const children = isPage ? [] : getActiveEntries().filter(ch => ch.parentId === e.id);
       const symColor = e.urgent
         ? 'text-amber-400'
         : (isEvent ? 'text-indigo-300' : (isDone ? 'text-neutral-500' : 'text-neutral-200'));
@@ -2158,7 +2158,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               ${MONTHS_ES.map((mName, idx) => {
                 const ym = `${year}-${String(idx + 1).padStart(2, '0')}`;
-                const items = active.filter(e => (e.date && e.date.startsWith(ym)) || (e.periodScope === 'month' && e.periodKey === ym));
+                const items = active.filter(e => e.periodScope === 'month' && e.periodKey === ym);
                 return `
                   <div onclick="currentDate='${ym}-01'; setTimeScale('month')" class="bg-[#161616] hover:bg-[#1b1b1b] rounded-2xl p-4 cursor-pointer transition space-y-2">
                     <div class="flex items-center justify-between">
@@ -2166,7 +2166,7 @@
                       <span class="text-xs text-neutral-500">${items.length}</span>
                     </div>
                     <div class="space-y-1">
-                      ${items.slice(0, 3).map(e => `<div class="text-xs text-neutral-400 truncate">• ${escapeHtml(e.text || 'Imagen')}</div>`).join('') || '<div class="text-xs text-neutral-600">Sin entradas</div>'}
+                      ${items.slice(0, 4).map(e => `<div class="text-xs text-neutral-400 truncate">• ${escapeHtml(e.text || 'Imagen')}</div>`).join('') || '<div class="text-xs text-neutral-600">Sin objetivos</div>'}
                     </div>
                   </div>
                 `;
@@ -2206,47 +2206,22 @@
         } else {
           const monthsHtml = MONTHS_ES.map((mName, idx) => {
             const ym = `${year}-${String(idx + 1).padStart(2, '0')}`;
-            const datedItems = active.filter(e => e.date && e.date.startsWith(ym));
             const monthScopedItems = active.filter(e => e.periodScope === 'month' && e.periodKey === ym);
-            const byDate = {};
-            datedItems.forEach(e => {
-              if (!byDate[e.date]) byDate[e.date] = [];
-              byDate[e.date].push(e);
-            });
             const isCurrentMonth = todayIso.startsWith(ym);
-            if (isCurrentMonth && !byDate[todayIso]) byDate[todayIso] = [];
-            const sortedDates = Object.keys(byDate).sort();
 
             return `
               <div class="py-3.5 space-y-2">
-                <button type="button" onclick="currentDate='${ym}-01'; setTimeScale('month')"
-                  class="text-[11px] font-semibold tracking-wider text-neutral-400 hover:text-white uppercase transition">
-                  ${mName.toUpperCase()}
-                </button>
+                <div class="flex items-center justify-between gap-2">
+                  <button type="button" onclick="currentDate='${ym}-01'; setTimeScale('month')"
+                    class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase transition ${isCurrentMonth ? 'text-white' : 'text-neutral-400 hover:text-white'}">
+                    <span>${mName.toUpperCase()}</span>
+                    ${isCurrentMonth ? '<span class="w-1.5 h-1.5 rounded-full bg-neutral-200"></span>' : ''}
+                  </button>
+                  ${monthScopedItems.length ? `<span class="text-[10px] text-neutral-500">${monthScopedItems.length}</span>` : ''}
+                </div>
                 ${monthScopedItems.length ? `
-                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 pl-2">
-                    ${monthScopedItems.map(e => renderCompactTimelineItem(e)).join('')}
-                  </div>
-                ` : ''}
-                ${sortedDates.length ? `
-                  <div class="space-y-1">
-                    ${sortedDates.map(iso => {
-                      const dd = parseIsoDate(iso);
-                      const isToday = iso === todayIso;
-                      const dayList = byDate[iso];
-                      return `
-                        <div onclick="currentDate='${iso}'; setTimeScale('day')"
-                          class="flex items-start gap-3 px-2.5 py-1.5 rounded-xl cursor-pointer transition ${isToday ? 'bg-[#262626] text-white' : 'hover:bg-[#171717]'}">
-                          <div class="flex items-center gap-2 w-12 shrink-0 pt-0.5">
-                            <span class="w-5 text-right text-xs font-medium ${isToday ? 'text-white font-semibold' : 'text-neutral-300'}">${dd.getDate()}</span>
-                            <span class="w-4 text-[11px] ${isToday ? 'text-neutral-300' : 'text-neutral-500'}">${DAYS_LETTER_ES[dd.getDay()]}</span>
-                          </div>
-                          <div class="flex-1 min-w-0 flex flex-wrap items-center gap-x-4 gap-y-1">
-                            ${dayList.map(e => renderCompactTimelineItem(e)).join('')}
-                          </div>
-                        </div>
-                      `;
-                    }).join('')}
+                  <div class="space-y-1.5 pl-1">
+                    ${monthScopedItems.map(e => `<div class="flex items-center">${renderCompactTimelineItem(e)}</div>`).join('')}
                   </div>
                 ` : ''}
               </div>
