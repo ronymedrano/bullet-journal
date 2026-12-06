@@ -218,7 +218,7 @@
         <button onclick="setFilterType('task')" data-ftype="task" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">• Tareas</button>
         <button onclick="setFilterType('note')" data-ftype="note" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">— Notas</button>
         <button onclick="setFilterType('event')" data-ftype="event" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">○ Eventos</button>
-        <button onclick="setFilterType('page')" data-ftype="page" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">📄 Hojas</button>
+        <button onclick="setFilterType('page')" data-ftype="page" class="ftype-btn px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300 inline-flex items-center gap-1.5"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6M9 17h4"></path></svg>Hojas</button>
         <button onclick="toggleFilterUrgent()" id="filterUrgentBtn" class="px-2.5 py-1 rounded-full bg-[#1d1d1d] text-neutral-300">! Urgentes</button>
       </div>
       <div class="flex flex-wrap items-center gap-2 text-xs pt-0.5">
@@ -1466,14 +1466,28 @@
     }
 
     function getBulletSymbol(e) {
-      if (e.type === 'page') return '📄';
-      if (e.type === 'note') return '—';
-      if (e.type === 'event') return '○';
-      if (e.status === 'done') return '×';
-      if (e.status === 'migrated') return '›';
-      if (e.status === 'scheduled') return '‹';
-      return '•';
+      if (e.type === 'page') {
+        return '<svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6M9 17h4"></path></svg>';
+      }
+      if (e.type === 'note') {
+        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"></path></svg>';
+      }
+      if (e.type === 'event') {
+        return '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="7"></circle></svg>';
+      }
+      if (e.status === 'done') {
+        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg>';
+      }
+      if (e.status === 'migrated') {
+        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
+      }
+      if (e.status === 'scheduled') {
+        return '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>';
+      }
+      return '<span class="w-2.5 h-2.5 rounded-full bg-current inline-block"></span>';
     }
+
+    const PAGE_ICON_MINI = '<svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7z"></path><path d="M14 2v5h5"></path><path d="M9 13h6M9 17h4"></path></svg>';
 
     function extractTags(text) {
       const matches = String(text || '').match(/#[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g);
@@ -1673,7 +1687,7 @@
           <div class="flex items-start gap-2.5">
             <button type="button" onclick="cycleComposerBulletType()" title="${isPageMode ? 'Cancelar nueva hoja' : 'Cambiar tipo (• Tarea, — Nota, ○ Evento)'}"
               class="w-7 h-7 mt-0.5 rounded-xl ${isPageMode ? 'bg-sky-500/20 text-sky-300' : (isEventMode ? 'bg-indigo-500/20 text-indigo-300' : 'bg-[#222222] hover:bg-neutral-700 text-neutral-200')} text-sm font-bold flex items-center justify-center shrink-0">
-              ${isPageMode ? '📄' : (composerBulletType === 'note' ? '—' : composerBulletType === 'event' ? '○' : '•')}
+              ${isPageMode ? PAGE_ICON_MINI : getBulletSymbol({ type: composerBulletType, status: 'open' })}
             </button>
             <textarea id="quickComposerInput" rows="1"
               oninput="autoResizeTextarea(this); handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
@@ -1745,12 +1759,12 @@
     }
 
     const SLASH_COMMANDS = [
-      { key: 'tarea', aliases: ['tarea', 'casilla', 'todo'], icon: '•', label: 'Tarea', action: 'task' },
+      { key: 'tarea', aliases: ['tarea', 'casilla', 'todo'], icon: '<span class="w-2 h-2 rounded-full bg-current inline-block"></span>', label: 'Tarea', action: 'task' },
       { key: 'nota', aliases: ['nota', 'note'], icon: '—', label: 'Nota rápida', action: 'note' },
       { key: 'evento', aliases: ['evento', 'event'], icon: '○', label: 'Evento', action: 'event' },
-      { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: '📄', label: 'Nueva hoja (escribir título)', action: 'page' },
+      { key: 'hoja', aliases: ['hoja', 'pagina', 'page'], icon: PAGE_ICON_MINI, label: 'Nueva hoja (escribir título)', action: 'page' },
       { key: 'urgente', aliases: ['urgente', 'prioridad'], icon: '!', label: 'Marcar urgente', action: 'urgent' },
-      { key: 'imagen', aliases: ['imagen', 'foto'], icon: '🖼', label: 'Adjuntar imagen', action: 'image' }
+      { key: 'imagen', aliases: ['imagen', 'foto'], icon: '<svg class="w-3.5 h-3.5 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="8.5" cy="9.5" r="1.5"></circle><path d="M21 16l-5-5-6 6-3-3-4 4"></path></svg>', label: 'Adjuntar imagen', action: 'image' }
     ];
 
     function startComposerPageNaming(defaultDate = '', defaultColId = '', initialTitle = '') {
@@ -2086,11 +2100,11 @@
           ondragleave="handleEntryDragLeave(event)"
           ondrop="handleEntryDrop(event, '${e.id}')"
           ondragend="handleEntryDragEnd()"
-          class="group rounded-xl transition hover:bg-[#191919] px-1.5 sm:px-2 py-2 ${depth > 0 ? 'nested-guide pl-2.5 sm:pl-3' : ''}"
+          class="group transition ${depth === 0 ? 'bg-[#181818] hover:bg-[#1e1e1e] rounded-2xl px-3.5 py-3' : 'rounded-xl hover:bg-[#222222]/70 px-2 py-2 mt-1.5 nested-guide pl-3'}"
           style="margin-left:${depth * 14}px">
-          <div class="relative flex items-start gap-2">
+          <div class="relative flex items-start gap-2.5">
             <span title="Arrastrar para reordenar o anidar" class="hidden sm:inline-block opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
-            <button onclick="${e.type === 'page' ? `navigate('page', '${e.id}')` : `cycleEntryStatus('${e.id}')`}" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : 'text-neutral-300')} hover:bg-neutral-800">
+            <button onclick="${e.type === 'page' ? `navigate('page', '${e.id}')` : `cycleEntryStatus('${e.id}')`}" class="w-6 h-6 mt-0.5 rounded-lg flex items-center justify-center shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : (e.type === 'page' ? 'text-neutral-300' : (isDone ? 'text-neutral-500' : 'text-neutral-200')))} hover:bg-neutral-800/80 transition">
               ${getBulletSymbol(e)}
             </button>
             <div class="flex-1 min-w-0">
@@ -2100,9 +2114,9 @@
                     class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 shrink-0">${escapeHtml(e.eventTime)}</button>
                 ` : ''}
                 ${e.type === 'page'
-                  ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left break-words">${escapeHtml(e.text || 'Hoja sin título')}</button>`
+                  ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left break-words leading-snug py-0.5">${escapeHtml(e.text || 'Hoja sin título')}</button>`
                   : (cleanText || !e.image
-                      ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="flex-1 min-w-0 text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                      ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="flex-1 min-w-0 text-sm leading-snug py-0.5 whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
                       : '')
                 }
               </div>
@@ -2124,7 +2138,7 @@
               class="sm:hidden w-6 h-6 rounded-lg text-sm text-neutral-500 hover:text-white flex items-center justify-center shrink-0">⋯</button>
 
             <!-- Acciones flotantes en escritorio (no reducen el ancho del texto) -->
-            <div class="hidden sm:flex opacity-0 group-hover:opacity-100 absolute right-0 top-0 items-center gap-1 bg-[#191919]/95 backdrop-blur-sm pl-2 py-0.5 rounded-xl transition shrink-0">
+            <div class="hidden sm:flex opacity-0 group-hover:opacity-100 absolute right-0 top-0 items-center gap-1 bg-[#1e1e1e]/95 backdrop-blur-sm pl-2 py-0.5 rounded-xl transition shrink-0">
               ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
               <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
@@ -2997,7 +3011,7 @@
         const colMatches = state.collections.filter(c => !q || c.name.toLowerCase().includes(q))
           .map(c => ({ kind: 'link_col', id: c.id, icon: '@', label: `Colección: ${c.name}`, name: c.name, pageId, blockId }));
         const pageMatches = getActiveEntries().filter(p => p.type === 'page' && p.id !== pageId && (!q || (p.text || '').toLowerCase().includes(q)))
-          .map(p => ({ kind: 'link_page', id: p.id, icon: '📄', label: `Hoja: ${p.text || 'Sin título'}`, name: p.text || 'Hoja', pageId, blockId }));
+          .map(p => ({ kind: 'link_page', id: p.id, icon: PAGE_ICON_MINI, label: `Hoja: ${p.text || 'Sin título'}`, name: p.text || 'Hoja', pageId, blockId }));
         const combined = [...colMatches, ...pageMatches];
         if (combined.length) {
           pageEditorSlashItems = combined;
@@ -3562,11 +3576,11 @@
                   const daysLate = getDaysDelayCount(t.date, todayIso);
                   const dateShort = `${DAYS_SHORT_ES[td.getDay()]}, ${td.getDate()} ${MONTHS_ES[td.getMonth()].slice(0,3).toLowerCase()}`;
                   return `
-                    <div class="bg-[#181818] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+                    <div class="bg-[#181818] rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
                       <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                        <span class="mt-1 text-neutral-300 text-sm font-bold leading-none shrink-0">•</span>
+                        <span class="w-6 h-6 mt-0.5 flex items-center justify-center text-neutral-200 shrink-0"><span class="w-2.5 h-2.5 rounded-full bg-current inline-block"></span></span>
                         <div class="min-w-0 flex-1">
-                          <div class="text-sm text-neutral-100 break-words">${escapeHtml(t.text)}</div>
+                          <div class="text-sm text-neutral-100 break-words leading-snug py-0.5">${escapeHtml(t.text)}</div>
                           <div class="text-[11px] text-rose-400/90 mt-0.5 flex items-center gap-1.5">
                             <span>${dateShort} · ${daysLate} ${daysLate === 1 ? 'día' : 'días'} de retraso</span>
                           </div>
@@ -3594,7 +3608,7 @@
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 space-y-4">
               ${overdueHtml}
-              <div class="space-y-1">
+              <div class="space-y-2">
                 ${dayEntries.length ? dayEntries.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-600 py-3 px-2">Sin registros para este día.</div>'}
               </div>
               ${renderQuickComposer(currentDate, null)}
@@ -3650,7 +3664,7 @@
                     <span class="text-xs font-semibold text-white uppercase">${DAYS_SHORT_ES[d.getDay()]} ${d.getDate()}</span>
                     <span class="text-[11px] text-neutral-500">${items.length}</span>
                   </button>
-                  <div class="space-y-1">
+                  <div class="space-y-2">
                     ${items.map(e => renderEntryRow(e)).join('') || '<div class="text-[11px] text-neutral-600 py-2">Libre</div>'}
                   </div>
                 </div>
@@ -3664,7 +3678,7 @@
         const items = active.filter(e => e.date && e.date.startsWith(ym));
         body.innerHTML = `
           <div class="space-y-4 max-w-3xl">
-            <div class="space-y-1">
+            <div class="space-y-2">
               ${items.length ? items.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Sin registros en este mes.</div>'}
             </div>
             ${renderQuickComposer(currentDate, null)}
@@ -3693,7 +3707,7 @@
         const inboxItems = active.filter(e => !e.date && getEntryCollectionIds(e).length === 0);
         body.innerHTML = `
           <div class="max-w-3xl space-y-4">
-            <div class="space-y-1">
+            <div class="space-y-2">
               ${inboxItems.length ? inboxItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">La bandeja de entrada está vacía.</div>'}
             </div>
             ${renderQuickComposer(null, null)}
@@ -3728,7 +3742,7 @@
               </div>
             ` : ''}
             <div class="max-w-3xl space-y-4">
-              <div class="space-y-1">
+              <div class="space-y-2">
                 ${colItems.length ? colItems.map(e => renderEntryRow(e)).join('') : (!subCols.length ? '<div class="text-xs text-neutral-500 py-3 px-2">Aún no hay elementos en esta colección.</div>' : '')}
               </div>
               ${renderQuickComposer(null, activeCollectionId)}
@@ -3738,7 +3752,7 @@
       } else if (currentView === 'tag') {
         const tagItems = active.filter(e => extractTags(e.text).includes(activeTag));
         body.innerHTML = `
-          <div class="max-w-3xl space-y-1">
+          <div class="max-w-3xl space-y-2">
             ${tagItems.length ? tagItems.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-500 py-4">Sin elementos con esta etiqueta.</div>'}
           </div>
         `;
@@ -3826,14 +3840,15 @@
         `;
       } else if (currentView === 'graph') {
         const nodes = [
-          ...state.collections.map(c => ({ label: '@' + c.name, count: getActiveEntries().filter(e => entryBelongsToCollection(e, c.id)).length, colId: c.id })),
-          ...getActiveEntries().filter(e => e.type === 'page').map(p => ({ label: '📄 ' + p.text, count: 1, pageId: p.id }))
+          ...state.collections.map(c => ({ label: '@' + c.name, isPage: false, count: getActiveEntries().filter(e => entryBelongsToCollection(e, c.id)).length, colId: c.id })),
+          ...getActiveEntries().filter(e => e.type === 'page').map(p => ({ label: p.text || 'Sin título', isPage: true, count: 1, pageId: p.id }))
         ];
         body.innerHTML = `
           <div class="bg-[#161616] rounded-3xl p-6 min-h-[340px] flex flex-wrap items-center justify-center gap-4">
             ${nodes.length ? nodes.map(n => `
-              <button onclick="${n.colId ? `navigate('collection','${n.colId}')` : `navigate('page','${n.pageId}')`}" class="px-4 py-2.5 rounded-2xl bg-[#222222] hover:bg-neutral-700 text-xs font-medium text-neutral-100 shadow transition">
-                ${escapeHtml(n.label)} <span class="text-neutral-500 ml-1">${n.count}</span>
+              <button onclick="${n.colId ? `navigate('collection','${n.colId}')` : `navigate('page','${n.pageId}')`}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#222222] hover:bg-neutral-700 text-xs font-medium text-neutral-100 shadow transition">
+                ${n.isPage ? PAGE_ICON_MINI : ''}
+                <span>${escapeHtml(n.label)}</span> <span class="text-neutral-500 ml-0.5">${n.count}</span>
               </button>
             `).join('') : '<div class="text-xs text-neutral-500">Crea colecciones o páginas para ver sus nodos.</div>'}
           </div>
