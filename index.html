@@ -534,6 +534,101 @@
     </div>
   </div>
 
+  <!-- Modal Insertar / Actualizar Enlace de Excalidraw -->
+  <div id="excalidrawModal" onclick="if(event.target===this) closeExcalidrawModal()" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4">
+    <div class="w-full max-w-md bg-[#181818] rounded-3xl p-5 space-y-4 shadow-2xl border border-neutral-800/70">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-neutral-500 font-semibold">Pizarra externa</div>
+          <h3 id="excalidrawModalTitle" class="text-base font-bold text-white">Enlace de Excalidraw</h3>
+        </div>
+        <button type="button" onclick="closeExcalidrawModal()" class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-neutral-400 block mb-1">Título (opcional)</label>
+          <input id="excalidrawTitleInput" type="text" placeholder="Ej. Diagrama de arquitectura, Mapa mental..."
+            class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-neutral-400 block mb-1">Enlace compartido de Excalidraw</label>
+          <input id="excalidrawUrlInput" type="url" placeholder="https://excalidraw.com/#json=..."
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); saveExcalidrawModal();}"
+            class="w-full bg-[#222222] rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder-neutral-500 focus:outline-none">
+          <p class="text-[11px] text-neutral-500 mt-1.5 leading-relaxed">
+            En <span class="text-neutral-300">excalidraw.com</span>, pulsa <strong>Compartir → Exportar a enlace</strong> y pégalo aquí.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeExcalidrawModal()" class="px-4 py-2 rounded-2xl text-xs text-neutral-400 hover:text-white">Cancelar</button>
+        <button type="button" onclick="saveExcalidrawModal()" class="px-5 py-2 rounded-2xl bg-neutral-100 text-neutral-950 text-xs font-semibold hover:bg-white">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pizarra de Bosquejos Nativa -->
+  <div id="sketchModal" class="fixed inset-0 z-50 hidden flex-col bg-[#111111]/98 backdrop-blur-md">
+    <!-- Barra superior de herramientas -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-3 sm:px-5 py-2.5 bg-[#161616] border-b border-neutral-800/80 shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <input id="sketchTitleInput" type="text" placeholder="Título del bosquejo..."
+          class="bg-[#202020] rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium text-white placeholder-neutral-500 focus:outline-none w-36 sm:w-52">
+      </div>
+
+      <!-- Herramientas de dibujo -->
+      <div class="flex flex-wrap items-center gap-1 bg-[#1e1e1e] p-1 rounded-2xl text-xs">
+        <button type="button" data-stool="pen" onclick="setSketchTool('pen')" title="Lápiz" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">✎</button>
+        <button type="button" data-stool="line" onclick="setSketchTool('line')" title="Línea" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">╱</button>
+        <button type="button" data-stool="arrow" onclick="setSketchTool('arrow')" title="Flecha" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">↗</button>
+        <button type="button" data-stool="rect" onclick="setSketchTool('rect')" title="Rectángulo" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">▭</button>
+        <button type="button" data-stool="ellipse" onclick="setSketchTool('ellipse')" title="Círculo / Elipse" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">◯</button>
+        <button type="button" data-stool="text" onclick="setSketchTool('text')" title="Texto" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl font-semibold transition">T</button>
+        <button type="button" data-stool="eraser" onclick="setSketchTool('eraser')" title="Borrador (toca un trazo)" class="sketch-tool-btn px-2.5 py-1.5 rounded-xl transition">⌫</button>
+      </div>
+
+      <!-- Acciones -->
+      <div class="flex items-center gap-1.5 text-xs">
+        <button type="button" onclick="undoSketch()" title="Deshacer (Ctrl+Z)" class="w-8 h-8 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-300 hover:text-white flex items-center justify-center">↶</button>
+        <button type="button" onclick="redoSketch()" title="Rehacer (Ctrl+Y)" class="w-8 h-8 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-300 hover:text-white flex items-center justify-center">↷</button>
+        <button type="button" onclick="toggleSketchBg()" id="sketchBgToggleBtn" title="Cambiar fondo oscuro / claro" class="px-2.5 h-8 rounded-xl bg-[#222222] hover:bg-neutral-700 text-neutral-300 hover:text-white">Oscuro</button>
+        <button type="button" onclick="clearSketchCanvas()" title="Limpiar todo" class="px-2.5 h-8 rounded-xl bg-[#222222] hover:bg-red-500/20 text-neutral-400 hover:text-red-300">Limpiar</button>
+        <button type="button" onclick="closeSketchModal()" class="px-3 h-8 rounded-xl text-neutral-400 hover:text-white">Cancelar</button>
+        <button type="button" onclick="saveSketchModal()" class="px-4 h-8 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Guardar</button>
+      </div>
+    </div>
+
+    <!-- Barra secundaria: colores y grosor -->
+    <div class="flex flex-wrap items-center justify-center gap-3 px-4 py-2 bg-[#141414] border-b border-neutral-800/60 shrink-0 text-xs">
+      <div id="sketchColorPalette" class="flex items-center gap-1.5">
+        <button type="button" data-scolor="#f5f5f5" onclick="setSketchColor('#f5f5f5')" style="background:#f5f5f5" class="sketch-color-btn w-5 h-5 rounded-full ring-2 ring-offset-2 ring-offset-[#141414] ring-white"></button>
+        <button type="button" data-scolor="#171717" onclick="setSketchColor('#171717')" style="background:#171717" class="sketch-color-btn w-5 h-5 rounded-full border border-neutral-600"></button>
+        <button type="button" data-scolor="#f87171" onclick="setSketchColor('#f87171')" style="background:#f87171" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+        <button type="button" data-scolor="#fb923c" onclick="setSketchColor('#fb923c')" style="background:#fb923c" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+        <button type="button" data-scolor="#facc15" onclick="setSketchColor('#facc15')" style="background:#facc15" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+        <button type="button" data-scolor="#4ade80" onclick="setSketchColor('#4ade80')" style="background:#4ade80" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+        <button type="button" data-scolor="#38bdf8" onclick="setSketchColor('#38bdf8')" style="background:#38bdf8" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+        <button type="button" data-scolor="#c084fc" onclick="setSketchColor('#c084fc')" style="background:#c084fc" class="sketch-color-btn w-5 h-5 rounded-full"></button>
+      </div>
+      <span class="w-px h-4 bg-neutral-800"></span>
+      <div class="flex items-center gap-1">
+        <button type="button" data-ssize="2" onclick="setSketchSize(2)" class="sketch-size-btn px-2 py-1 rounded-lg bg-[#222222] text-neutral-300">Fino</button>
+        <button type="button" data-ssize="4" onclick="setSketchSize(4)" class="sketch-size-btn px-2 py-1 rounded-lg bg-neutral-200 text-neutral-950 font-semibold">Medio</button>
+        <button type="button" data-ssize="8" onclick="setSketchSize(8)" class="sketch-size-btn px-2 py-1 rounded-lg bg-[#222222] text-neutral-300">Grueso</button>
+      </div>
+    </div>
+
+    <!-- Área de dibujo -->
+    <div id="sketchCanvasWrapper" class="relative flex-1 min-h-0 w-full overflow-hidden">
+      <canvas id="sketchCanvas" class="block w-full h-full touch-none cursor-crosshair"></canvas>
+      <!-- Input flotante para herramienta Texto -->
+      <input id="sketchFloatingText" type="text" placeholder="Escribe y Enter..."
+        onkeydown="handleSketchFloatingTextKey(event)"
+        onblur="commitSketchFloatingText()"
+        class="hidden absolute z-20 bg-[#1a1a1a]/95 border border-neutral-600 rounded-xl px-2.5 py-1 text-sm text-white focus:outline-none min-w-[140px]">
+    </div>
+  </div>
+
   <!-- Inputs ocultos globales -->
   <input id="paletteColorPicker" type="color" class="fixed opacity-0 pointer-events-none w-1 h-1" style="top:0;left:0;" oninput="handlePalettePickerInput(this.value)" onchange="handlePalettePickerChange(this.value)">
   <input id="importJsonInput" type="file" accept="application/json" class="hidden" onchange="importLocalJsonBackup(event)">
@@ -615,6 +710,11 @@
     function isLikelyImageUrl(str) {
       if (!str || !/^https?:\/\//i.test(str)) return false;
       return /\.(png|jpe?g|gif|webp|svg|bmp)(\?.*)?$/i.test(str);
+    }
+
+    function isExcalidrawUrl(str) {
+      if (!str) return false;
+      return /^https?:\/\/(www\.|link\.)?excalidraw\.com(\/|\?|#|$)/i.test(str.trim());
     }
 
     function createDefaultState() {
@@ -1588,10 +1688,13 @@
       { id: 'numbered', badge: '1.', label: 'Lista numerada', desc: 'Elemento con número', keywords: 'numerada numero lista ordenada 1' },
       { id: 'table', badge: '⊞', label: 'Tabla', desc: 'Insertar cuadrícula editable', keywords: 'tabla cuadro celdas' },
       { id: 'image', badge: '🖼', label: 'Imagen', desc: 'Subir imagen a la hoja', keywords: 'imagen foto subir' },
+      { id: 'sketch', badge: '✎', label: 'Pizarra / Bosquejo', desc: 'Dibujar diagrama o boceto aquí', keywords: 'pizarra bosquejo dibujo canvas sketch' },
+      { id: 'excalidraw', badge: 'Ex', label: 'Enlace Excalidraw', desc: 'Vista previa de pizarra Excalidraw', keywords: 'excalidraw enlace link pizarra diagrama' },
       { id: 'divider', badge: '—', label: 'Separador', desc: 'Línea divisoria horizontal', keywords: 'separador linea divisor hr' }
     ];
 
     let pageSlashState = { open: false, pageId: null, blockId: null, query: '', selectedIdx: 0 };
+    let interactiveExcalidrawBlocks = {};
 
     function normalizeTableCell(cell) {
       if (cell && typeof cell === 'object') {
@@ -1707,6 +1810,20 @@
         return;
       }
 
+      if (cmdId === 'sketch') {
+        saveState();
+        renderMainBody();
+        openSketchModal(pageId, null, blockId);
+        return;
+      }
+
+      if (cmdId === 'excalidraw') {
+        saveState();
+        renderMainBody();
+        openExcalidrawModal(pageId, null, blockId);
+        return;
+      }
+
       if (cmdId === 'divider') {
         b.blockKind = 'divider';
         const idx = state.entries.findIndex(x => x.id === blockId);
@@ -1779,6 +1896,8 @@
             <div class="flex items-center gap-1.5 ml-auto">
               <button type="button" onclick="insertTableBlockInPage('${pg.id}')" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-neutral-200">+ Tabla</button>
               <button type="button" onclick="triggerImageUpload('page', '${pg.id}', null, null, activePageBlockId)" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-neutral-200">+ Imagen</button>
+              <button type="button" onclick="openSketchModal('${pg.id}', null, activePageBlockId)" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-neutral-200">+ Pizarra</button>
+              <button type="button" onclick="openExcalidrawModal('${pg.id}', null, activePageBlockId)" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-sky-300">+ Excalidraw</button>
             </div>
           </div>
 
@@ -1792,6 +1911,73 @@
     }
 
     function renderPageBlock(pageId, b, numIndex = 0) {
+      if (b.blockKind === 'excalidraw' && b.excalidrawUrl) {
+        const hCls = b.excalidrawHeight === 'small' ? 'h-56' : (b.excalidrawHeight === 'large' ? 'h-[540px]' : 'h-80');
+        const isInteractive = Boolean(interactiveExcalidrawBlocks[b.id]);
+        const safeUrl = escapeHtml(b.excalidrawUrl);
+        return `
+          <div class="group bg-[#151515] rounded-2xl overflow-hidden border border-neutral-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#1a1a1a] border-b border-neutral-800/70 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-300 text-[10px] font-bold shrink-0">Ex</span>
+                <span class="font-medium text-neutral-200 truncate">${escapeHtml(b.text || 'Pizarra Excalidraw')}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1 text-[11px]">
+                <button type="button" onclick="toggleExcalidrawInteractive('${b.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300 hover:text-white transition">
+                  ${isInteractive ? 'Modo clic' : 'Explorar aquí'}
+                </button>
+                <button type="button" onclick="openExcalidrawModal('${pageId}', '${b.id}')" class="px-2 py-1 rounded-lg bg-[#242424] hover:bg-neutral-700 text-neutral-300 hover:text-white transition">Actualizar enlace</button>
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Abrir ↗</a>
+                <button type="button" onclick="setExcalidrawBlockHeight('${b.id}','small')" class="px-1.5 py-1 rounded-lg ${b.excalidrawHeight === 'small' ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">S</button>
+                <button type="button" onclick="setExcalidrawBlockHeight('${b.id}','medium')" class="px-1.5 py-1 rounded-lg ${(!b.excalidrawHeight || b.excalidrawHeight === 'medium') ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">M</button>
+                <button type="button" onclick="setExcalidrawBlockHeight('${b.id}','large')" class="px-1.5 py-1 rounded-lg ${b.excalidrawHeight === 'large' ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">L</button>
+                <button type="button" onclick="deletePageBlock('${b.id}')" class="px-2 py-1 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25">✕</button>
+              </div>
+            </div>
+            <div class="relative w-full ${hCls} bg-[#121212]">
+              <iframe src="${safeUrl}" loading="lazy" referrerpolicy="no-referrer"
+                class="w-full h-full border-0 ${isInteractive ? '' : 'pointer-events-none'}"></iframe>
+              ${!isInteractive ? `
+                <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" title="Abrir y editar en Excalidraw"
+                  class="absolute inset-0 z-10 flex items-end justify-end p-3 bg-transparent hover:bg-black/15 transition cursor-pointer group/ov">
+                  <span class="opacity-0 group-hover/ov:opacity-100 transition px-3 py-1.5 rounded-xl bg-neutral-950/90 text-white text-xs font-medium shadow-lg border border-neutral-700/70">
+                    Clic para abrir y editar en Excalidraw ↗
+                  </span>
+                </a>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      if (b.blockKind === 'sketch') {
+        const sizeCls = b.imageSize === 'small' ? 'max-w-sm' : (b.imageSize === 'large' ? 'max-w-full' : 'max-w-xl');
+        const previewSrc = b.image || '';
+        return `
+          <div class="group bg-[#151515] rounded-2xl overflow-hidden border border-neutral-800/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#1a1a1a] border-b border-neutral-800/70 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 text-[10px] font-bold shrink-0">✎</span>
+                <span class="font-medium text-neutral-200 truncate">${escapeHtml(b.text || 'Bosquejo')}</span>
+              </div>
+              <div class="flex items-center gap-1 text-[11px]">
+                <button type="button" onclick="openSketchModal('${pageId}', '${b.id}')" class="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-white text-neutral-950 font-semibold transition">Editar pizarra</button>
+                <button type="button" onclick="setBlockImageSize('${b.id}','small')" class="px-1.5 py-1 rounded-lg ${b.imageSize === 'small' ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">S</button>
+                <button type="button" onclick="setBlockImageSize('${b.id}','medium')" class="px-1.5 py-1 rounded-lg ${(!b.imageSize || b.imageSize === 'medium') ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">M</button>
+                <button type="button" onclick="setBlockImageSize('${b.id}','large')" class="px-1.5 py-1 rounded-lg ${b.imageSize === 'large' ? 'bg-neutral-700 text-white' : 'bg-[#222] text-neutral-400 hover:text-white'}">L</button>
+                <button type="button" onclick="deletePageBlock('${b.id}')" class="px-2 py-1 rounded-lg bg-red-500/15 text-red-400 hover:bg-red-500/25">✕</button>
+              </div>
+            </div>
+            <div onclick="openSketchModal('${pageId}', '${b.id}')" title="Clic para seguir dibujando" class="p-3 cursor-pointer hover:bg-[#191919] transition">
+              ${previewSrc
+                ? `<img src="${previewSrc}" alt="${escapeHtml(b.text || 'Bosquejo')}" class="${sizeCls} w-full rounded-xl mx-auto block border border-neutral-800/70">`
+                : `<div class="py-10 text-center text-xs text-neutral-500">Bosquejo vacío · Haz clic para abrir la pizarra</div>`
+              }
+            </div>
+          </div>
+        `;
+      }
+
       if (b.image) {
         const sizeCls = b.imageSize === 'small' ? 'max-w-xs' : (b.imageSize === 'large' ? 'max-w-full' : 'max-w-md');
         return `
@@ -1888,6 +2074,7 @@
             onfocus="activePageBlockId='${b.id}'"
             onblur="setTimeout(() => { if (pageSlashState.blockId === '${b.id}') closePageSlashMenu(); }, 140)"
             oninput="handlePageBlockInput('${pageId}', '${b.id}', this)"
+            onpaste="handlePageBlockPaste(event, '${pageId}', '${b.id}', this)"
             onkeydown="handlePageBlockKeydown(event, '${pageId}', '${b.id}', this)"
             data-placeholder="${placeholder}"
             class="flex-1 min-w-0 focus:outline-none leading-relaxed break-words ${textCls} ${isTodo && b.status === 'done' ? 'line-through text-neutral-500' : ''}">${b.html || escapeHtml(b.text || '')}</div>
@@ -1964,6 +2151,21 @@
         renderPageSlashMenuDOM(el);
       } else if (pageSlashState.open && pageSlashState.blockId === blockId) {
         closePageSlashMenu();
+      }
+    }
+
+    function handlePageBlockPaste(e, pageId, blockId, el) {
+      const cd = e.clipboardData || window.clipboardData;
+      if (!cd) return;
+      const text = (cd.getData('text/plain') || '').trim();
+      if (isExcalidrawUrl(text) && (el.innerText || '').trim() === '') {
+        e.preventDefault();
+        insertExcalidrawBlockInPage(pageId, text, 'Pizarra Excalidraw', blockId);
+        const cur = state.entries.find(x => x.id === blockId);
+        if (cur && !(cur.text || '').trim()) cur.deleted = true;
+        saveState();
+        renderMainBody();
+        showToast('Vista previa de Excalidraw insertada');
       }
     }
 
@@ -2171,6 +2373,519 @@
     function deletePageBlock(blockId) {
       const b = state.entries.find(x => x.id === blockId);
       if (b) { b.deleted = true; saveState(); renderMainBody(); }
+    }
+
+    // =========================================================================
+    // BLOQUE EXCALIDRAW (VISTA PREVIA + ACTUALIZAR ENLACE)
+    // =========================================================================
+    let excalidrawModalCtx = { pageId: null, blockId: null, afterBlockId: null };
+
+    function openExcalidrawModal(pageId, blockId = null, afterBlockId = null) {
+      excalidrawModalCtx = { pageId, blockId, afterBlockId };
+      const existing = blockId ? state.entries.find(x => x.id === blockId) : null;
+      document.getElementById('excalidrawModalTitle').textContent = existing ? 'Actualizar enlace de Excalidraw' : 'Insertar enlace de Excalidraw';
+      document.getElementById('excalidrawTitleInput').value = existing ? (existing.text || '') : '';
+      document.getElementById('excalidrawUrlInput').value = existing ? (existing.excalidrawUrl || '') : '';
+      const m = document.getElementById('excalidrawModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('excalidrawUrlInput')?.focus(), 50);
+    }
+
+    function closeExcalidrawModal() {
+      const m = document.getElementById('excalidrawModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function insertExcalidrawBlockInPage(pageId, url, title = 'Pizarra Excalidraw', afterBlockId = null) {
+      const newBlk = {
+        id: uid('blk'),
+        type: 'note',
+        blockKind: 'excalidraw',
+        status: 'open',
+        text: title || 'Pizarra Excalidraw',
+        excalidrawUrl: url,
+        excalidrawHeight: 'medium',
+        parentId: pageId,
+        createdAt: Date.now()
+      };
+      const idx = afterBlockId ? state.entries.findIndex(x => x.id === afterBlockId) : -1;
+      if (idx !== -1) state.entries.splice(idx + 1, 0, newBlk);
+      else state.entries.push(newBlk);
+      return newBlk;
+    }
+
+    function saveExcalidrawModal() {
+      const url = (document.getElementById('excalidrawUrlInput')?.value || '').trim();
+      const title = (document.getElementById('excalidrawTitleInput')?.value || '').trim() || 'Pizarra Excalidraw';
+      if (!isExcalidrawUrl(url)) {
+        showToast('Pega un enlace válido de excalidraw.com');
+        return;
+      }
+      const { pageId, blockId, afterBlockId } = excalidrawModalCtx;
+      if (blockId) {
+        const b = state.entries.find(x => x.id === blockId);
+        if (b) {
+          b.text = title;
+          b.excalidrawUrl = url;
+        }
+      } else if (pageId) {
+        insertExcalidrawBlockInPage(pageId, url, title, afterBlockId);
+        if (afterBlockId) {
+          const prev = state.entries.find(x => x.id === afterBlockId);
+          if (prev && prev.blockKind === 'paragraph' && !(prev.text || '').trim()) prev.deleted = true;
+        }
+      }
+      saveState();
+      closeExcalidrawModal();
+      renderMainBody();
+      showToast(blockId ? 'Enlace de Excalidraw actualizado' : 'Pizarra Excalidraw insertada');
+    }
+
+    function setExcalidrawBlockHeight(blockId, size) {
+      const b = state.entries.find(x => x.id === blockId);
+      if (b) { b.excalidrawHeight = size; saveState(); renderMainBody(); }
+    }
+
+    function toggleExcalidrawInteractive(blockId) {
+      interactiveExcalidrawBlocks[blockId] = !interactiveExcalidrawBlocks[blockId];
+      renderMainBody();
+    }
+
+    // =========================================================================
+    // PIZARRA DE BOSQUEJOS NATIVA INTEGRADA (VECTORIAL + TÁCTIL + FIREBASE)
+    // =========================================================================
+    let sketchCtx = {
+      open: false,
+      pageId: null,
+      blockId: null,
+      afterBlockId: null,
+      tool: 'pen',
+      color: '#f5f5f5',
+      size: 4,
+      bg: 'dark',
+      elements: [],
+      undoStack: [],
+      redoStack: [],
+      drawing: false,
+      draftEl: null,
+      floatingPos: null
+    };
+    let sketchEventsBound = false;
+
+    function openSketchModal(pageId, blockId = null, afterBlockId = null) {
+      const existing = blockId ? state.entries.find(x => x.id === blockId) : null;
+      let parsedEls = [];
+      if (existing && typeof existing.sketchDataJson === 'string') {
+        try { parsedEls = JSON.parse(existing.sketchDataJson) || []; } catch (e) { parsedEls = []; }
+      }
+      sketchCtx.open = true;
+      sketchCtx.pageId = pageId;
+      sketchCtx.blockId = blockId;
+      sketchCtx.afterBlockId = afterBlockId;
+      sketchCtx.bg = existing?.sketchBg || 'dark';
+      sketchCtx.elements = Array.isArray(parsedEls) ? parsedEls : [];
+      sketchCtx.undoStack = [];
+      sketchCtx.redoStack = [];
+      sketchCtx.drawing = false;
+      sketchCtx.draftEl = null;
+
+      document.getElementById('sketchTitleInput').value = existing ? (existing.text || '') : '';
+      const m = document.getElementById('sketchModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+
+      setSketchTool(sketchCtx.tool);
+      setSketchColor(sketchCtx.bg === 'light' && sketchCtx.color === '#f5f5f5' ? '#171717' : sketchCtx.color);
+      setSketchSize(sketchCtx.size);
+      updateSketchBgButton();
+
+      bindSketchCanvasEvents();
+      requestAnimationFrame(() => {
+        resizeSketchCanvas();
+        redrawSketchCanvas();
+      });
+    }
+
+    function closeSketchModal() {
+      sketchCtx.open = false;
+      const inp = document.getElementById('sketchFloatingText');
+      if (inp) inp.classList.add('hidden');
+      const m = document.getElementById('sketchModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function setSketchTool(tool) {
+      sketchCtx.tool = tool;
+      document.querySelectorAll('.sketch-tool-btn').forEach(btn => {
+        const active = btn.dataset.stool === tool;
+        btn.className = `sketch-tool-btn px-2.5 py-1.5 rounded-xl transition ${active ? 'bg-neutral-100 text-neutral-950 font-bold' : 'text-neutral-300 hover:bg-neutral-800 hover:text-white'}`;
+      });
+      const canvas = document.getElementById('sketchCanvas');
+      if (canvas) canvas.style.cursor = tool === 'text' ? 'text' : (tool === 'eraser' ? 'cell' : 'crosshair');
+    }
+
+    function setSketchColor(color) {
+      sketchCtx.color = color;
+      document.querySelectorAll('.sketch-color-btn').forEach(btn => {
+        const active = btn.dataset.scolor === color;
+        btn.classList.toggle('ring-2', active);
+        btn.classList.toggle('ring-offset-2', active);
+        btn.classList.toggle('ring-offset-[#141414]', active);
+        btn.classList.toggle('ring-white', active);
+      });
+    }
+
+    function setSketchSize(size) {
+      sketchCtx.size = size;
+      document.querySelectorAll('.sketch-size-btn').forEach(btn => {
+        const active = Number(btn.dataset.ssize) === size;
+        btn.className = `sketch-size-btn px-2 py-1 rounded-lg transition ${active ? 'bg-neutral-200 text-neutral-950 font-semibold' : 'bg-[#222222] text-neutral-300 hover:text-white'}`;
+      });
+    }
+
+    function updateSketchBgButton() {
+      const btn = document.getElementById('sketchBgToggleBtn');
+      if (btn) btn.textContent = sketchCtx.bg === 'dark' ? 'Oscuro' : 'Claro';
+    }
+
+    function toggleSketchBg() {
+      sketchCtx.bg = sketchCtx.bg === 'dark' ? 'light' : 'dark';
+      if (sketchCtx.bg === 'light' && sketchCtx.color === '#f5f5f5') setSketchColor('#171717');
+      if (sketchCtx.bg === 'dark' && sketchCtx.color === '#171717') setSketchColor('#f5f5f5');
+      updateSketchBgButton();
+      redrawSketchCanvas();
+    }
+
+    function pushSketchUndo() {
+      sketchCtx.undoStack.push(JSON.stringify(sketchCtx.elements));
+      if (sketchCtx.undoStack.length > 40) sketchCtx.undoStack.shift();
+      sketchCtx.redoStack = [];
+    }
+
+    function undoSketch() {
+      if (!sketchCtx.undoStack.length) return;
+      sketchCtx.redoStack.push(JSON.stringify(sketchCtx.elements));
+      sketchCtx.elements = JSON.parse(sketchCtx.undoStack.pop());
+      redrawSketchCanvas();
+    }
+
+    function redoSketch() {
+      if (!sketchCtx.redoStack.length) return;
+      sketchCtx.undoStack.push(JSON.stringify(sketchCtx.elements));
+      sketchCtx.elements = JSON.parse(sketchCtx.redoStack.pop());
+      redrawSketchCanvas();
+    }
+
+    function clearSketchCanvas() {
+      if (!sketchCtx.elements.length) return;
+      pushSketchUndo();
+      sketchCtx.elements = [];
+      redrawSketchCanvas();
+    }
+
+    function resizeSketchCanvas() {
+      const canvas = document.getElementById('sketchCanvas');
+      const wrap = document.getElementById('sketchCanvasWrapper');
+      if (!canvas || !wrap) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = wrap.getBoundingClientRect();
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawSketchElement(ctx, el) {
+      ctx.save();
+      ctx.strokeStyle = el.color;
+      ctx.fillStyle = el.color;
+      ctx.lineWidth = el.size || 3;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (el.type === 'pen' && Array.isArray(el.points) && el.points.length) {
+        ctx.beginPath();
+        ctx.moveTo(el.points[0].x, el.points[0].y);
+        for (let i = 1; i < el.points.length; i++) {
+          const prev = el.points[i - 1];
+          const cur = el.points[i];
+          const midX = (prev.x + cur.x) / 2;
+          const midY = (prev.y + cur.y) / 2;
+          ctx.quadraticCurveTo(prev.x, prev.y, midX, midY);
+        }
+        const last = el.points[el.points.length - 1];
+        ctx.lineTo(last.x, last.y);
+        ctx.stroke();
+      } else if (el.type === 'line') {
+        ctx.beginPath();
+        ctx.moveTo(el.x1, el.y1);
+        ctx.lineTo(el.x2, el.y2);
+        ctx.stroke();
+      } else if (el.type === 'arrow') {
+        ctx.beginPath();
+        ctx.moveTo(el.x1, el.y1);
+        ctx.lineTo(el.x2, el.y2);
+        ctx.stroke();
+        const ang = Math.atan2(el.y2 - el.y1, el.x2 - el.x1);
+        const headLen = Math.max(11, (el.size || 3) * 3.2);
+        ctx.beginPath();
+        ctx.moveTo(el.x2, el.y2);
+        ctx.lineTo(el.x2 - headLen * Math.cos(ang - 0.45), el.y2 - headLen * Math.sin(ang - 0.45));
+        ctx.moveTo(el.x2, el.y2);
+        ctx.lineTo(el.x2 - headLen * Math.cos(ang + 0.45), el.y2 - headLen * Math.sin(ang + 0.45));
+        ctx.stroke();
+      } else if (el.type === 'rect') {
+        ctx.beginPath();
+        ctx.roundRect ? ctx.roundRect(el.x1, el.y1, el.x2 - el.x1, el.y2 - el.y1, 6) : ctx.rect(el.x1, el.y1, el.x2 - el.x1, el.y2 - el.y1);
+        ctx.stroke();
+      } else if (el.type === 'ellipse') {
+        const cx = (el.x1 + el.x2) / 2;
+        const cy = (el.y1 + el.y2) / 2;
+        const rx = Math.abs(el.x2 - el.x1) / 2;
+        const ry = Math.abs(el.y2 - el.y1) / 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (el.type === 'text' && el.text) {
+        const fSize = Math.max(14, (el.size || 4) * 4.5);
+        ctx.font = `500 ${fSize}px Inter, sans-serif`;
+        ctx.textBaseline = 'top';
+        ctx.fillText(el.text, el.x1, el.y1);
+      }
+      ctx.restore();
+    }
+
+    function redrawSketchCanvas() {
+      const canvas = document.getElementById('sketchCanvas');
+      const wrap = document.getElementById('sketchCanvasWrapper');
+      if (!canvas || !wrap) return;
+      const ctx = canvas.getContext('2d');
+      const rect = wrap.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      // Fondo + cuadrícula sutil de puntos
+      ctx.fillStyle = sketchCtx.bg === 'dark' ? '#121212' : '#fafafa';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = sketchCtx.bg === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+      const step = 24;
+      for (let x = step; x < w; x += step) {
+        for (let y = step; y < h; y += step) {
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
+      }
+
+      sketchCtx.elements.forEach(el => drawSketchElement(ctx, el));
+      if (sketchCtx.draftEl) drawSketchElement(ctx, sketchCtx.draftEl);
+    }
+
+    function eraseSketchAt(x, y) {
+      const threshold = 16;
+      const idx = sketchCtx.elements.findIndex(el => {
+        if (el.type === 'pen' && el.points) {
+          return el.points.some(pt => Math.hypot(pt.x - x, pt.y - y) <= threshold);
+        }
+        if (el.type === 'text') {
+          return x >= el.x1 - 8 && x <= el.x1 + (el.text?.length || 1) * 11 && y >= el.y1 - 8 && y <= el.y1 + 28;
+        }
+        const minX = Math.min(el.x1, el.x2) - threshold;
+        const maxX = Math.max(el.x1, el.x2) + threshold;
+        const minY = Math.min(el.y1, el.y2) - threshold;
+        const maxY = Math.max(el.y1, el.y2) + threshold;
+        return x >= minX && x <= maxX && y >= minY && y <= maxY;
+      });
+      if (idx !== -1) {
+        pushSketchUndo();
+        sketchCtx.elements.splice(idx, 1);
+        redrawSketchCanvas();
+      }
+    }
+
+    function handleSketchFloatingTextKey(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitSketchFloatingText();
+      } else if (e.key === 'Escape') {
+        const inp = document.getElementById('sketchFloatingText');
+        if (inp) { inp.value = ''; inp.classList.add('hidden'); }
+        sketchCtx.floatingPos = null;
+      }
+    }
+
+    function commitSketchFloatingText() {
+      const inp = document.getElementById('sketchFloatingText');
+      if (!inp || inp.classList.contains('hidden')) return;
+      const txt = inp.value.trim();
+      inp.classList.add('hidden');
+      inp.value = '';
+      if (txt && sketchCtx.floatingPos) {
+        pushSketchUndo();
+        sketchCtx.elements.push({
+          type: 'text',
+          x1: sketchCtx.floatingPos.x,
+          y1: sketchCtx.floatingPos.y,
+          text: txt,
+          color: sketchCtx.color,
+          size: sketchCtx.size
+        });
+        redrawSketchCanvas();
+      }
+      sketchCtx.floatingPos = null;
+    }
+
+    function bindSketchCanvasEvents() {
+      if (sketchEventsBound) return;
+      sketchEventsBound = true;
+      const canvas = document.getElementById('sketchCanvas');
+      if (!canvas) return;
+
+      const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      };
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (!sketchCtx.open) return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        const pos = getPos(e);
+
+        if (sketchCtx.tool === 'text') {
+          const inp = document.getElementById('sketchFloatingText');
+          sketchCtx.floatingPos = pos;
+          inp.style.left = `${Math.max(8, pos.x)}px`;
+          inp.style.top = `${Math.max(8, pos.y)}px`;
+          inp.classList.remove('hidden');
+          inp.value = '';
+          setTimeout(() => inp.focus(), 20);
+          return;
+        }
+
+        if (sketchCtx.tool === 'eraser') {
+          sketchCtx.drawing = true;
+          eraseSketchAt(pos.x, pos.y);
+          return;
+        }
+
+        sketchCtx.drawing = true;
+        if (sketchCtx.tool === 'pen') {
+          sketchCtx.draftEl = { type: 'pen', color: sketchCtx.color, size: sketchCtx.size, points: [pos] };
+        } else {
+          sketchCtx.draftEl = { type: sketchCtx.tool, color: sketchCtx.color, size: sketchCtx.size, x1: pos.x, y1: pos.y, x2: pos.x, y2: pos.y };
+        }
+        redrawSketchCanvas();
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!sketchCtx.open || !sketchCtx.drawing) return;
+        e.preventDefault();
+        const pos = getPos(e);
+        if (sketchCtx.tool === 'eraser') {
+          eraseSketchAt(pos.x, pos.y);
+          return;
+        }
+        if (!sketchCtx.draftEl) return;
+        if (sketchCtx.draftEl.type === 'pen') {
+          const pts = sketchCtx.draftEl.points;
+          const last = pts[pts.length - 1];
+          if (!last || Math.hypot(pos.x - last.x, pos.y - last.y) > 2) {
+            pts.push(pos);
+          }
+        } else {
+          sketchCtx.draftEl.x2 = pos.x;
+          sketchCtx.draftEl.y2 = pos.y;
+        }
+        redrawSketchCanvas();
+      });
+
+      const finishStroke = () => {
+        if (!sketchCtx.drawing) return;
+        sketchCtx.drawing = false;
+        if (sketchCtx.draftEl) {
+          pushSketchUndo();
+          sketchCtx.elements.push(sketchCtx.draftEl);
+          sketchCtx.draftEl = null;
+          redrawSketchCanvas();
+        }
+      };
+
+      canvas.addEventListener('pointerup', finishStroke);
+      canvas.addEventListener('pointercancel', finishStroke);
+
+      window.addEventListener('resize', () => {
+        if (sketchCtx.open) {
+          resizeSketchCanvas();
+          redrawSketchCanvas();
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (!sketchCtx.open) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          if (e.shiftKey) redoSketch(); else undoSketch();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+          e.preventDefault();
+          redoSketch();
+        } else if (e.key === 'Escape') {
+          closeSketchModal();
+        }
+      });
+    }
+
+    function exportTrimmedSketchPreview() {
+      const canvas = document.getElementById('sketchCanvas');
+      if (!canvas) return '';
+      return canvas.toDataURL('image/jpeg', 0.82);
+    }
+
+    function saveSketchModal() {
+      commitSketchFloatingText();
+      redrawSketchCanvas();
+      const title = (document.getElementById('sketchTitleInput')?.value || '').trim() || 'Bosquejo';
+      const previewUrl = exportTrimmedSketchPreview();
+      const dataJson = JSON.stringify(sketchCtx.elements);
+      const { pageId, blockId, afterBlockId } = sketchCtx;
+
+      if (blockId) {
+        const b = state.entries.find(x => x.id === blockId);
+        if (b) {
+          b.text = title;
+          b.sketchDataJson = dataJson;
+          b.sketchBg = sketchCtx.bg;
+          b.image = previewUrl;
+        }
+      } else if (pageId) {
+        const newBlk = {
+          id: uid('blk'),
+          type: 'note',
+          blockKind: 'sketch',
+          status: 'open',
+          text: title,
+          sketchDataJson: dataJson,
+          sketchBg: sketchCtx.bg,
+          image: previewUrl,
+          imageSize: 'medium',
+          parentId: pageId,
+          createdAt: Date.now()
+        };
+        const idx = afterBlockId ? state.entries.findIndex(x => x.id === afterBlockId) : -1;
+        if (idx !== -1) state.entries.splice(idx + 1, 0, newBlk);
+        else state.entries.push(newBlk);
+        if (afterBlockId) {
+          const prev = state.entries.find(x => x.id === afterBlockId);
+          if (prev && prev.blockKind === 'paragraph' && !(prev.text || '').trim()) prev.deleted = true;
+        }
+      }
+
+      saveState();
+      closeSketchModal();
+      renderMainBody();
+      showToast('Bosquejo guardado');
     }
 
     // Compresión de imágenes
@@ -3828,6 +4543,14 @@
         }
       }
       const trimmed = (cd.getData('text/plain') || '').trim();
+      if (isExcalidrawUrl(trimmed)) {
+        event.preventDefault();
+        insertExcalidrawBlockInPage(activePageId, trimmed, 'Pizarra Excalidraw', null);
+        saveState();
+        renderMainBody();
+        showToast('Vista previa de Excalidraw insertada');
+        return;
+      }
       if (isLikelyImageUrl(trimmed)) {
         event.preventDefault();
         insertImageBlockInPage(activePageId, trimmed, null);
