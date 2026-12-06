@@ -238,7 +238,7 @@
     </div>
 
     <!-- Cuerpo dinámico principal -->
-    <div id="mainBody" class="flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-40 sm:pb-32 max-w-6xl w-full mx-auto"></div>
+    <div id="mainBody" class="shrink-0 px-3 sm:px-8 pt-2 pb-36 sm:pb-28 max-w-6xl w-full mx-auto"></div>
   </main>
 
   <!-- Barra inferior flotante (sin botón +) -->
@@ -1592,7 +1592,7 @@
       } else {
         mainContainer.classList.add('overflow-y-auto');
         mainContainer.classList.remove('overflow-hidden');
-        mainBody.className = 'flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-40 sm:pb-32 max-w-6xl w-full mx-auto';
+        mainBody.className = 'shrink-0 px-3 sm:px-8 pt-2 pb-36 sm:pb-28 max-w-6xl w-full mx-auto';
       }
 
       if (currentView === 'scale') {
