@@ -2148,16 +2148,6 @@
               ` : ''}
             </div>
 
-            <!-- Botón compacto para móvil -->
-            <button type="button" onclick="toggleEntryActionsMenu('${e.id}')" title="Opciones"
-              class="sm:hidden w-6 h-6 rounded-lg text-sm text-neutral-500 hover:text-white flex items-center justify-center shrink-0">⋯</button>
-
-            <!-- Acciones flotantes en escritorio (no reducen el ancho del texto) -->
-            <div class="hidden sm:flex opacity-0 group-hover:opacity-100 absolute right-0 top-0 items-center gap-1 bg-[#1e1e1e]/95 backdrop-blur-sm pl-2 py-0.5 rounded-xl transition shrink-0">
-              ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
-              <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
-              ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
-              <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
             <!-- Botón compacto de opciones (móvil y escritorio, nunca tapa el texto) -->
             <button type="button" onclick="toggleEntryActionsMenu('${e.id}')" title="Opciones"
               class="w-6 h-6 mt-0.5 rounded-lg text-sm flex items-center justify-center shrink-0 transition ${mobileActionsOpen ? 'bg-neutral-800 text-white opacity-100' : 'text-neutral-500 hover:text-white hover:bg-neutral-800/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100'}">⋯</button>
