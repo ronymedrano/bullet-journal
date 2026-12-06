@@ -238,7 +238,7 @@
     </div>
 
     <!-- Cuerpo dinámico principal -->
-    <div id="mainBody" class="flex-1 min-h-0 px-4 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto"></div>
+    <div id="mainBody" class="flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto"></div>
   </main>
 
   <!-- Barra inferior flotante -->
@@ -1222,6 +1222,7 @@
     let editingCollectionId = null;
     let assigningEntryId = null;
     let editingEventId = null;
+    let openMobileActionEntryId = null;
     let calModalMonthDate = new Date();
     let habitsMonthDate = new Date();
     let habitHistoryId = null;
@@ -1588,11 +1589,11 @@
       if (currentView === 'page') {
         mainContainer.classList.remove('overflow-y-auto');
         mainContainer.classList.add('overflow-hidden');
-        mainBody.className = 'flex-1 min-h-0 px-4 sm:px-8 pt-1 pb-0 max-w-6xl w-full mx-auto flex flex-col overflow-hidden';
+        mainBody.className = 'flex-1 min-h-0 px-3 sm:px-8 pt-1 pb-0 max-w-6xl w-full mx-auto flex flex-col overflow-hidden';
       } else {
         mainContainer.classList.add('overflow-y-auto');
         mainContainer.classList.remove('overflow-hidden');
-        mainBody.className = 'flex-1 min-h-0 px-4 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto';
+        mainBody.className = 'flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto';
       }
 
       if (currentView === 'scale') {
@@ -2050,6 +2051,11 @@
       }
     }
 
+    function toggleEntryActionsMenu(id) {
+      openMobileActionEntryId = (openMobileActionEntryId === id) ? null : id;
+      renderMainBody();
+    }
+
     function renderEntryRow(e, depth = 0) {
       const colIds = getEntryCollectionIds(e);
       const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
@@ -2061,6 +2067,7 @@
         return `${d.getDate()} ${MONTHS_ES[d.getMonth()].slice(0,3)}`;
       })() : '';
       const cleanText = (e.text === 'Imagen adjunta' && e.image) ? '' : (e.text || '');
+      const mobileActionsOpen = openMobileActionEntryId === e.id;
 
       return `
         <div draggable="true"
@@ -2069,10 +2076,10 @@
           ondragleave="handleEntryDragLeave(event)"
           ondrop="handleEntryDrop(event, '${e.id}')"
           ondragend="handleEntryDragEnd()"
-          class="group rounded-xl transition hover:bg-[#191919] px-2 py-2 ${depth > 0 ? 'nested-guide pl-3' : ''}"
-          style="margin-left:${depth * 18}px">
-          <div class="flex items-start gap-2">
-            <span title="Arrastrar para reordenar o anidar" class="opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
+          class="group rounded-xl transition hover:bg-[#191919] px-1.5 sm:px-2 py-2 ${depth > 0 ? 'nested-guide pl-2.5 sm:pl-3' : ''}"
+          style="margin-left:${depth * 14}px">
+          <div class="relative flex items-start gap-2">
+            <span title="Arrastrar para reordenar o anidar" class="hidden sm:inline-block opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
             <button onclick="${e.type === 'page' ? `navigate('page', '${e.id}')` : `cycleEntryStatus('${e.id}')`}" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : 'text-neutral-300')} hover:bg-neutral-800">
               ${getBulletSymbol(e)}
             </button>
@@ -2083,16 +2090,16 @@
                     class="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 shrink-0">${escapeHtml(e.eventTime)}</button>
                 ` : ''}
                 ${e.type === 'page'
-                  ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left">${escapeHtml(e.text || 'Hoja sin título')}</button>`
+                  ? `<button onclick="navigate('page', '${e.id}')" class="text-sm font-medium text-white hover:underline text-left break-words">${escapeHtml(e.text || 'Hoja sin título')}</button>`
                   : (cleanText || !e.image
-                      ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="flex-1 min-w-[120px] text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
+                      ? `<div contenteditable="true" onblur="updateEntryText('${e.id}', this.innerText)" class="flex-1 min-w-0 text-sm whitespace-pre-wrap break-words focus:outline-none ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(cleanText)}</div>`
                       : '')
                 }
               </div>
               ${e.type === 'event' && e.eventDesc ? `
                 <div class="mt-1 text-xs text-neutral-400 whitespace-pre-wrap break-words">${linkifyText(e.eventDesc)}</div>
               ` : ''}
-              ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 rounded-xl cursor-zoom-in">` : ''}
+              ${e.image ? `<img src="${e.image}" onclick="openImageLightbox('${e.image}')" class="${cleanText ? 'mt-2' : 'mt-0.5'} max-h-44 max-w-full rounded-xl cursor-zoom-in">` : ''}
               ${(showMeta && (cols.length || dateLabel)) || e.urgent ? `
                 <div class="flex items-center gap-2 mt-1 flex-wrap">
                   ${showMeta ? cols.map(c => `<button onclick="navigate('collection', '${c.id}')" class="text-[11px] text-neutral-500 hover:text-neutral-300">@${escapeHtml(c.name)}</button>`).join('') : ''}
@@ -2101,7 +2108,13 @@
                 </div>
               ` : ''}
             </div>
-            <div class="opacity-0 group-hover:opacity-100 flex items-center gap-1 transition shrink-0">
+
+            <!-- Botón compacto para móvil -->
+            <button type="button" onclick="toggleEntryActionsMenu('${e.id}')" title="Opciones"
+              class="sm:hidden w-6 h-6 rounded-lg text-sm text-neutral-500 hover:text-white flex items-center justify-center shrink-0">⋯</button>
+
+            <!-- Acciones flotantes en escritorio (no reducen el ancho del texto) -->
+            <div class="hidden sm:flex opacity-0 group-hover:opacity-100 absolute right-0 top-0 items-center gap-1 bg-[#191919]/95 backdrop-blur-sm pl-2 py-0.5 rounded-xl transition shrink-0">
               ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">✎</button>` : ''}
               <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
@@ -2110,6 +2123,18 @@
               <button onclick="deleteEntry('${e.id}')" title="Mover a papelera" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
             </div>
           </div>
+
+          ${mobileActionsOpen ? `
+            <div class="sm:hidden flex items-center justify-end gap-1.5 mt-2 pt-1.5 border-t border-neutral-800/70">
+              ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">✎</button>` : ''}
+              <button onclick="openEntryAssignModal('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">@</button>
+              ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">↰</button>` : `<button onclick="indentEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">↳</button>`}
+              <button onclick="toggleEntryUrgent('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-amber-300">!</button>
+              <button onclick="migrateEntryToTomorrow('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">›</button>
+              <button onclick="deleteEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-xs text-red-400">✕</button>
+            </div>
+          ` : ''}
+
           ${children.map(ch => renderEntryRow(ch, depth + 1)).join('')}
         </div>
       `;
