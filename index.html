@@ -238,19 +238,16 @@
     </div>
 
     <!-- Cuerpo dinámico principal -->
-    <div id="mainBody" class="flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto"></div>
+    <div id="mainBody" class="flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-40 sm:pb-32 max-w-6xl w-full mx-auto"></div>
   </main>
 
-  <!-- Barra inferior flotante -->
+  <!-- Barra inferior flotante (sin botón +) -->
   <div id="bottomFloatingNav" class="fixed bottom-4 left-0 right-0 lg:left-72 z-20 flex items-center justify-center px-4 pointer-events-none transition-all duration-200">
-    <div class="pointer-events-auto flex items-center gap-2 bg-[#1c1c1c]/95 backdrop-blur-md p-1.5 rounded-full shadow-2xl">
-      <div class="flex items-center gap-1">
-        <button onclick="setTimeScale('day')" data-scale="day" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Día</button>
-        <button onclick="setTimeScale('week')" data-scale="week" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Semana</button>
-        <button onclick="setTimeScale('month')" data-scale="month" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Mes</button>
-        <button onclick="setTimeScale('year')" data-scale="year" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Año</button>
-      </div>
-      <button onclick="focusQuickComposer()" title="Nueva entrada" class="w-10 h-10 rounded-full bg-neutral-100 hover:bg-white text-neutral-950 font-bold text-xl flex items-center justify-center shadow-lg active:scale-95 transition">+</button>
+    <div class="pointer-events-auto flex items-center gap-1 bg-[#1c1c1c]/95 backdrop-blur-md p-1.5 rounded-full shadow-2xl border border-neutral-800/70">
+      <button onclick="setTimeScale('day')" data-scale="day" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Día</button>
+      <button onclick="setTimeScale('week')" data-scale="week" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Semana</button>
+      <button onclick="setTimeScale('month')" data-scale="month" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Mes</button>
+      <button onclick="setTimeScale('year')" data-scale="year" class="scale-pill px-4 py-2 rounded-full text-xs font-medium transition text-neutral-400 hover:text-white">Año</button>
     </div>
   </div>
 
@@ -1223,6 +1220,8 @@
     let assigningEntryId = null;
     let editingEventId = null;
     let openMobileActionEntryId = null;
+    let reflectionAccordion = { mind: false, priority: false };
+    let overdueCollapsed = false;
     let calModalMonthDate = new Date();
     let habitsMonthDate = new Date();
     let habitHistoryId = null;
@@ -1593,7 +1592,7 @@
       } else {
         mainContainer.classList.add('overflow-y-auto');
         mainContainer.classList.remove('overflow-hidden');
-        mainBody.className = 'flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-28 max-w-6xl w-full mx-auto';
+        mainBody.className = 'flex-1 min-h-0 px-3 sm:px-8 pt-2 pb-40 sm:pb-32 max-w-6xl w-full mx-auto';
       }
 
       if (currentView === 'scale') {
@@ -1667,7 +1666,7 @@
       const effectiveEventDate = composerEventDate || defaultDate || toIsoDate(new Date());
 
       return `
-        <div class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
+        <div id="quickComposerBox" class="relative bg-[#181818] rounded-2xl p-3 space-y-2.5">
           <!-- Menú flotante de comandos / y @ -->
           <div id="composerSlashMenu" class="hidden absolute bottom-full left-3 mb-2 w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl z-30 space-y-0.5"></div>
 
@@ -1870,7 +1869,12 @@
         renderMainBody();
         setTimeout(() => {
           const nextInp = document.getElementById('quickComposerInput');
-          if (nextInp) { nextInp.value = cleaned; autoResizeTextarea(nextInp); nextInp.focus(); }
+          if (nextInp) {
+            nextInp.value = cleaned;
+            autoResizeTextarea(nextInp);
+            nextInp.focus();
+            scrollElementIntoMainCenter(document.getElementById('quickComposerBox') || nextInp);
+          }
         }, 10);
       } else if (item.kind === 'col') {
         composerCollectionId = item.id;
@@ -1894,6 +1898,12 @@
         composerEventDate = currentDate || toIsoDate(new Date());
       }
       renderMainBody();
+      if (composerBulletType === 'event') {
+        setTimeout(() => {
+          const box = document.getElementById('quickComposerBox');
+          if (box) scrollElementIntoMainCenter(box);
+        }, 20);
+      }
     }
 
     function toggleComposerUrgent() {
@@ -3462,6 +3472,60 @@
 
     let lastRenderedPageId = null;
 
+    function toggleReflectionAccordion(field) {
+      const willOpen = !reflectionAccordion[field];
+      reflectionAccordion[field] = willOpen;
+      renderMainBody();
+      if (willOpen) {
+        setTimeout(() => {
+          const ta = document.getElementById(`reflectionInput_${field}`);
+          if (ta) {
+            ta.focus();
+            scrollElementIntoMainCenter(ta.closest('.reflection-card') || ta);
+          }
+        }, 25);
+      }
+    }
+
+    function toggleOverdueSection() {
+      overdueCollapsed = !overdueCollapsed;
+      renderMainBody();
+    }
+
+    function moveOverdueToToday(id) {
+      const e = state.entries.find(x => x.id === id);
+      if (!e) return;
+      e.date = toIsoDate(new Date());
+      saveState();
+      renderAll();
+      showToast('Tarea movida a hoy');
+    }
+
+    function completeOverdueTask(id) {
+      const e = state.entries.find(x => x.id === id);
+      if (!e) return;
+      e.status = 'done';
+      saveState();
+      renderAll();
+      showToast('Tarea completada');
+    }
+
+    function getDaysDelayCount(pastIso, refIso) {
+      const d1 = parseIsoDate(pastIso);
+      const d2 = parseIsoDate(refIso);
+      return Math.max(1, Math.round((d2 - d1) / 86400000));
+    }
+
+    function scrollElementIntoMainCenter(el) {
+      if (!el || currentView === 'page') return;
+      const container = document.getElementById('mainScrollContainer');
+      if (!container) return;
+      const elRect = el.getBoundingClientRect();
+      const cRect = container.getBoundingClientRect();
+      const targetOffset = elRect.top - cRect.top - (cRect.height * 0.35);
+      container.scrollBy({ top: targetOffset, behavior: 'smooth' });
+    }
+
     function renderMainBody() {
       const body = document.getElementById('mainBody');
       const prevPageScrollEl = document.getElementById('pageBlocksScrollContainer');
@@ -3473,27 +3537,101 @@
       const active = applySearchAndFilters(getActiveEntries().filter(e => !e.parentId));
 
       if (currentView === 'scale' && currentScale === 'day') {
+        const todayIso = toIsoDate(new Date());
         const dayEntries = active.filter(e => e.date === currentDate);
+        const overdueTasks = currentDate === todayIso
+          ? active
+              .filter(e => e.type === 'task' && (e.status || 'open') === 'open' && e.date && e.date < todayIso)
+              .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+          : [];
         const ref = state.reflections[currentDate] || { mind: '', priority: '' };
+        const hasMindText = Boolean((ref.mind || '').trim());
+        const hasPriorityText = Boolean((ref.priority || '').trim());
+
+        const overdueHtml = overdueTasks.length ? `
+          <div class="space-y-2 pb-3 border-b border-neutral-800/70">
+            <button type="button" onclick="toggleOverdueSection()"
+              class="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-neutral-400 hover:text-white uppercase px-1 transition">
+              <span>${overdueTasks.length} ${overdueTasks.length === 1 ? 'VENCIDA' : 'VENCIDAS'}</span>
+              <span class="text-xs leading-none">${overdueCollapsed ? '›' : '⌄'}</span>
+            </button>
+            ${!overdueCollapsed ? `
+              <div class="space-y-2">
+                ${overdueTasks.map(t => {
+                  const td = parseIsoDate(t.date);
+                  const daysLate = getDaysDelayCount(t.date, todayIso);
+                  const dateShort = `${DAYS_SHORT_ES[td.getDay()]}, ${td.getDate()} ${MONTHS_ES[td.getMonth()].slice(0,3).toLowerCase()}`;
+                  return `
+                    <div class="bg-[#181818] rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+                      <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        <span class="mt-1 text-neutral-300 text-sm font-bold leading-none shrink-0">•</span>
+                        <div class="min-w-0 flex-1">
+                          <div class="text-sm text-neutral-100 break-words">${escapeHtml(t.text)}</div>
+                          <div class="text-[11px] text-rose-400/90 mt-0.5 flex items-center gap-1.5">
+                            <span>${dateShort} · ${daysLate} ${daysLate === 1 ? 'día' : 'días'} de retraso</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="moveOverdueToToday('${t.id}')" title="Mover a hoy"
+                          class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-white flex items-center justify-center transition">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="3"></rect><path d="M16 2v4M8 2v4M3 10h18M12 13v5m0 0l-2-2m2 2l2-2"></path></svg>
+                        </button>
+                        <button type="button" onclick="completeOverdueTask('${t.id}')" title="Marcar completada"
+                          class="w-8 h-8 rounded-xl hover:bg-neutral-800 text-neutral-400 hover:text-emerald-400 flex items-center justify-center transition">
+                          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="17" rx="3"></rect><path d="M16 2v4M8 2v4M3 10h18M9 15l2 2 4-4"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : '';
+
         body.innerHTML = `
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div class="lg:col-span-2 space-y-4">
+              ${overdueHtml}
               <div class="space-y-1">
                 ${dayEntries.length ? dayEntries.map(e => renderEntryRow(e)).join('') : '<div class="text-xs text-neutral-600 py-3 px-2">Sin registros para este día.</div>'}
               </div>
               ${renderQuickComposer(currentDate, null)}
             </div>
-            <div class="bg-[#161616] rounded-3xl p-5 space-y-4 h-fit">
-              <div class="text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Preguntas de reflexión</div>
-              <div>
-                <label class="text-xs text-neutral-400 block mb-1.5">¿Qué tengo en mente?</label>
-                <textarea rows="3" oninput="saveReflection('${currentDate}', 'mind', this.value)" placeholder="Escribe algo..."
-                  class="w-full bg-[#1e1e1e] rounded-2xl p-3 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(ref.mind)}</textarea>
+            <div class="space-y-2.5 h-fit">
+              <div class="reflection-card bg-[#161616] rounded-2xl overflow-hidden transition">
+                <button type="button" onclick="toggleReflectionAccordion('mind')"
+                  class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-[#1b1b1b] transition">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase truncate">¿Qué tengo en mente?</span>
+                    ${hasMindText && !reflectionAccordion.mind ? '<span class="w-1.5 h-1.5 rounded-full bg-neutral-400 shrink-0"></span>' : ''}
+                  </span>
+                  <span class="text-neutral-500 text-sm leading-none shrink-0">${reflectionAccordion.mind ? '⌄' : '›'}</span>
+                </button>
+                ${reflectionAccordion.mind ? `
+                  <div class="px-4 pb-4">
+                    <textarea id="reflectionInput_mind" rows="3" oninput="saveReflection('${currentDate}', 'mind', this.value)" placeholder="Escribe algo..."
+                      class="w-full bg-transparent text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none leading-relaxed">${escapeHtml(ref.mind)}</textarea>
+                  </div>
+                ` : ''}
               </div>
-              <div>
-                <label class="text-xs text-neutral-400 block mb-1.5">¿Cuál es mi prioridad hoy?</label>
-                <textarea rows="2" oninput="saveReflection('${currentDate}', 'priority', this.value)" placeholder="Prioridad principal..."
-                  class="w-full bg-[#1e1e1e] rounded-2xl p-3 text-xs text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none">${escapeHtml(ref.priority)}</textarea>
+
+              <div class="reflection-card bg-[#161616] rounded-2xl overflow-hidden transition">
+                <button type="button" onclick="toggleReflectionAccordion('priority')"
+                  class="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-[#1b1b1b] transition">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <span class="text-[11px] font-semibold tracking-wider text-neutral-400 uppercase truncate">¿Cuál es mi prioridad hoy?</span>
+                    ${hasPriorityText && !reflectionAccordion.priority ? '<span class="w-1.5 h-1.5 rounded-full bg-neutral-400 shrink-0"></span>' : ''}
+                  </span>
+                  <span class="text-neutral-500 text-sm leading-none shrink-0">${reflectionAccordion.priority ? '⌄' : '›'}</span>
+                </button>
+                ${reflectionAccordion.priority ? `
+                  <div class="px-4 pb-4">
+                    <textarea id="reflectionInput_priority" rows="3" oninput="saveReflection('${currentDate}', 'priority', this.value)" placeholder="Escribe algo..."
+                      class="w-full bg-transparent text-sm text-neutral-200 placeholder-neutral-600 focus:outline-none resize-none leading-relaxed">${escapeHtml(ref.priority)}</textarea>
+                  </div>
+                ` : ''}
               </div>
             </div>
           </div>
@@ -3993,6 +4131,33 @@
     window.addEventListener('DOMContentLoaded', () => {
       setupDynamicPwaManifest();
       renderAll();
+    });
+
+    // Ocultar la barra inferior al enfocar cualquier campo editable y centrar el campo activo
+    let keyboardBlurTimer = null;
+    document.addEventListener('focusin', (e) => {
+      const t = e.target;
+      if (!t) return;
+      const isEditable = t.isContentEditable || t.tagName === 'INPUT' || t.tagName === 'TEXTAREA';
+      if (isEditable) {
+        clearTimeout(keyboardBlurTimer);
+        document.body.classList.add('keyboard-open');
+        if (currentView !== 'page') {
+          setTimeout(() => {
+            const targetBox = t.closest('#quickComposerBox') || t.closest('.reflection-card') || t;
+            scrollElementIntoMainCenter(targetBox);
+          }, 120);
+        }
+      }
+    });
+
+    document.addEventListener('focusout', () => {
+      clearTimeout(keyboardBlurTimer);
+      keyboardBlurTimer = setTimeout(() => {
+        if (!isUserActivelyEditing()) {
+          document.body.classList.remove('keyboard-open');
+        }
+      }, 150);
     });
 
     // Permitir pegar imágenes o enlaces de imagen en la Hoja incluso sin foco dentro de un bloque
