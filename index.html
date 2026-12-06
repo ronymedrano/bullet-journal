@@ -2158,19 +2158,19 @@
               <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">@</button>
               ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">↳</button>`}
               <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-amber-400 hover:bg-neutral-800">!</button>
-              <button onclick="migrateEntryToTomorrow('${e.id}')" title="Migrar a mañana (›)" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-white hover:bg-neutral-800">›</button>
-              <button onclick="deleteEntry('${e.id}')" title="Mover a papelera" class="w-6 h-6 rounded-lg text-xs text-neutral-400 hover:text-red-400 hover:bg-neutral-800">✕</button>
-            </div>
+            <!-- Botón compacto de opciones (móvil y escritorio, nunca tapa el texto) -->
+            <button type="button" onclick="toggleEntryActionsMenu('${e.id}')" title="Opciones"
+              class="w-6 h-6 mt-0.5 rounded-lg text-sm flex items-center justify-center shrink-0 transition ${mobileActionsOpen ? 'bg-neutral-800 text-white opacity-100' : 'text-neutral-500 hover:text-white hover:bg-neutral-800/80 opacity-100 sm:opacity-0 sm:group-hover:opacity-100'}">⋯</button>
           </div>
 
           ${mobileActionsOpen ? `
-            <div class="sm:hidden flex items-center justify-end gap-1.5 mt-2 pt-1.5 border-t border-neutral-800/70">
-              ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">✎</button>` : ''}
-              <button onclick="openEntryAssignModal('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">@</button>
-              ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">↰</button>` : `<button onclick="indentEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">↳</button>`}
-              <button onclick="toggleEntryUrgent('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-amber-300">!</button>
-              <button onclick="migrateEntryToTomorrow('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-xs text-neutral-200">›</button>
-              <button onclick="deleteEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/15 text-xs text-red-400">✕</button>
+            <div class="flex items-center justify-end gap-1.5 mt-2 pt-2 border-t border-neutral-800/70">
+              ${e.type === 'event' ? `<button onclick="openEditEventModal('${e.id}')" title="Editar evento" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-neutral-200 transition">✎</button>` : ''}
+              <button onclick="openEntryAssignModal('${e.id}')" title="Asignar @colección o fecha" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-neutral-200 transition">@</button>
+              ${depth > 0 ? `<button onclick="outdentEntry('${e.id}')" title="Subir un nivel" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-neutral-200 transition">↰</button>` : `<button onclick="indentEntry('${e.id}')" title="Anidar dentro de la anterior" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-neutral-200 transition">↳</button>`}
+              <button onclick="toggleEntryUrgent('${e.id}')" title="Urgente" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-amber-300 transition">!</button>
+              <button onclick="migrateEntryToTomorrow('${e.id}')" title="Migrar a mañana (›)" class="px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-neutral-700 text-xs text-neutral-200 transition">›</button>
+              <button onclick="deleteEntry('${e.id}')" title="Mover a papelera" class="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs text-red-400 transition">✕</button>
             </div>
           ` : ''}
 
