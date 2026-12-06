@@ -2053,7 +2053,7 @@
     function renderEntryRow(e, depth = 0) {
       const colIds = getEntryCollectionIds(e);
       const cols = colIds.map(id => state.collections.find(c => c.id === id)).filter(Boolean);
-      const children = getActiveEntries().filter(ch => ch.parentId === e.id);
+      const children = e.type === 'page' ? [] : getActiveEntries().filter(ch => ch.parentId === e.id);
       const isDone = e.status === 'done';
       const showMeta = filterPanelOpen || Boolean(searchQuery) || filterCollectionId !== 'all' || filterDatePreset !== 'all' || Boolean(filterExactDate);
       const dateLabel = e.date ? (() => {
@@ -2073,7 +2073,7 @@
           style="margin-left:${depth * 18}px">
           <div class="flex items-start gap-2">
             <span title="Arrastrar para reordenar o anidar" class="opacity-0 group-hover:opacity-100 mt-1 text-[11px] text-neutral-600 hover:text-neutral-300 cursor-grab select-none shrink-0">⋮⋮</span>
-            <button onclick="cycleEntryStatus('${e.id}')" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : 'text-neutral-300')} hover:bg-neutral-800">
+            <button onclick="${e.type === 'page' ? `navigate('page', '${e.id}')` : `cycleEntryStatus('${e.id}')`}" class="w-5 h-5 mt-0.5 rounded-lg flex items-center justify-center text-sm font-bold shrink-0 ${e.urgent ? 'text-amber-400' : (e.type === 'event' ? 'text-indigo-300' : 'text-neutral-300')} hover:bg-neutral-800">
               ${getBulletSymbol(e)}
             </button>
             <div class="flex-1 min-w-0">
