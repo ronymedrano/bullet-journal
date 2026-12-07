@@ -43,6 +43,9 @@
     .drag-drop-before { border-top: 2px solid #ffffff !important; }
     .drag-drop-after { border-bottom: 2px solid #ffffff !important; }
     .drag-drop-inside { background-color: rgba(38, 38, 38, 0.88) !important; }
+    /* Listas pegadas dentro de las hojas: mostrar puntos y números */
+    [id^="pageBlk_"] ul, .page-table td ul { list-style: disc; padding-left: 1.5rem; }
+    [id^="pageBlk_"] ol, .page-table td ol { list-style: decimal; padding-left: 1.75rem; }
     .page-table { border-collapse: collapse; width: 100%; }
     .page-table td {
       border: 1px solid #2e2e2e;
@@ -768,8 +771,8 @@
       return body.innerHTML;
     }
 
-    // Al pegar, además, solo conserva el formato útil y descarta el que ya tiene la hoja.
-    function sanitizePastedHtml(html, target) {
+    // Al pegar, además, solo conserva el formato útil. Los colores solo se mantienen si se copió dentro de la app.
+    function sanitizePastedHtml(html, target, keepColors) {
       let src = String(html || '');
       const frag = src.match(/<!--\s*StartFragment\s*-->([\s\S]*?)<!--\s*EndFragment\s*-->/i);
       if (frag) src = frag[1];
@@ -777,6 +780,16 @@
       const baseColor = target ? getComputedStyle(target).color : '';
       const appBackgrounds = new Set(['transparent', 'initial', 'rgba(0, 0, 0, 0)']);
       for (let el = target; el; el = el.parentElement) appBackgrounds.add(getComputedStyle(el).backgroundColor);
+      if (!keepColors) {
+        body.querySelectorAll('mark, font').forEach(el => {
+          const span = document.createElement('span');
+          if (el.hasAttribute('style')) span.setAttribute('style', el.getAttribute('style'));
+          if (el.hasAttribute('data-note-id')) span.setAttribute('data-note-id', el.getAttribute('data-note-id'));
+          span.append(...el.childNodes);
+          el.replaceWith(span);
+        });
+        body.querySelectorAll('[bgcolor]').forEach(el => el.removeAttribute('bgcolor'));
+      }
       body.querySelectorAll('[style]').forEach(el => {
         const keep = [];
         const take = (prop, skip) => {
@@ -784,8 +797,8 @@
           if (v && !skip(v)) keep.push(prop + ': ' + v);
         };
         const isBoldTag = el.localName === 'b' || el.localName === 'strong';
-        take('color', v => v === baseColor || v === 'initial' || v === 'inherit');
-        take('background-color', v => appBackgrounds.has(v));
+        take('color', v => !keepColors || v === baseColor || v === 'initial' || v === 'inherit');
+        take('background-color', v => !keepColors || appBackgrounds.has(v));
         take('font-weight', v => !isBoldTag && (v === '400' || v === 'normal'));
         take('font-style', v => v === 'normal' && el.localName !== 'i' && el.localName !== 'em');
         take('text-decoration-line', v => v === 'none' || v === 'initial');
@@ -798,6 +811,16 @@
     }
 
     let dragStartedInsideApp = false;
+    let lastSheetCopyText = null;
+    const normalizeCopyText = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+
+    // Recordar lo último copiado en una hoja, para saber al pegar si viene de la propia app
+    const rememberSheetCopy = () => {
+      const sel = window.getSelection();
+      lastSheetCopyText = sel && getSheetEditable(sel.anchorNode) ? normalizeCopyText(sel.toString()) : null;
+    };
+    document.addEventListener('copy', rememberSheetCopy);
+    document.addEventListener('cut', rememberSheetCopy);
 
     function getSheetEditable(node) {
       const el = node && node.nodeType === 3 ? node.parentElement : node;
@@ -808,7 +831,9 @@
       const html = data.getData('text/html');
       if (!html) return;
       event.preventDefault();
-      const clean = sanitizePastedHtml(html, target);
+      const fromSheet = event.type === 'paste' && lastSheetCopyText !== null
+        && normalizeCopyText(data.getData('text/plain')) === lastSheetCopyText;
+      const clean = sanitizePastedHtml(html, target, fromSheet);
       const probe = new DOMParser().parseFromString(clean, 'text/html').body;
       if (probe.textContent.trim() || probe.querySelector('img, hr')) document.execCommand('insertHTML', false, clean);
       else document.execCommand('insertText', false, data.getData('text/plain') || '');
