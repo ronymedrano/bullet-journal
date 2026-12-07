@@ -635,6 +635,16 @@
   <input id="hiddenImageInput" type="file" accept="image/*" class="hidden" onchange="handleHiddenImageFile(event)">
   <div id="toastBox" class="fixed top-4 right-4 z-50 bg-neutral-900 text-neutral-100 text-xs px-4 py-2.5 rounded-2xl shadow-xl hidden">Listo</div>
 
+  <!-- Aviso fijo cuando no se pudo guardar en este dispositivo -->
+  <div id="saveErrorBox" role="alert" class="fixed top-16 left-4 right-4 mx-auto max-w-md z-[60] bg-neutral-900 text-neutral-100 text-xs p-4 rounded-2xl shadow-2xl ring-1 ring-red-500/60 hidden">
+    <p class="font-semibold text-sm text-red-400">No se pudo guardar en este dispositivo</p>
+    <p id="saveErrorText" class="mt-1 text-neutral-300"></p>
+    <div class="mt-3 flex gap-2 justify-end">
+      <button type="button" onclick="dismissSaveError()" class="px-3 py-2 rounded-xl text-neutral-400 hover:bg-neutral-800">Cerrar</button>
+      <button type="button" onclick="exportLocalJsonBackup()" class="px-3 py-2 rounded-xl bg-neutral-100 text-neutral-900 font-medium">Descargar respaldo</button>
+    </div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'bujo_anytype_v6';
     const NAV_STATE_KEY = 'bujo_nav_state_v1';
@@ -831,8 +841,37 @@
       try {
         state._updatedAt = Date.now();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+        hideSaveError();
+      } catch (e) {
+        showSaveError(e);
+      }
       if (window.CloudSync) window.CloudSync.schedulePush();
+    }
+
+    // Aviso de guardado fallido. Si se cierra, no vuelve a salir hasta pasado 1 minuto.
+    let saveErrorSnoozeUntil = 0;
+
+    function showSaveError(err) {
+      console.error('No se pudo guardar en este dispositivo:', err);
+      if (Date.now() < saveErrorSnoozeUntil) return;
+      const box = document.getElementById('saveErrorBox');
+      if (!box) return;
+      const isFull = err && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+      document.getElementById('saveErrorText').textContent =
+        (isFull ? 'La memoria de la app está llena (las imágenes son lo que más ocupa). ' : 'El navegador no permitió guardar. ')
+        + 'Tus últimos cambios podrían perderse: descarga un respaldo antes de cerrar la app.';
+      box.classList.remove('hidden');
+    }
+
+    function hideSaveError() {
+      saveErrorSnoozeUntil = 0;
+      const box = document.getElementById('saveErrorBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function dismissSaveError() {
+      hideSaveError();
+      saveErrorSnoozeUntil = Date.now() + 60000;
     }
 
     function scheduleLocalSave() {
