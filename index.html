@@ -1662,7 +1662,7 @@
               oninput="autoResizeTextarea(this); handleComposerInput(this.value, '${defaultDate || ''}', '${defaultColId || ''}')"
               onkeydown="handleComposerKeydown(event, '${defaultDate || ''}', '${defaultColId || ''}')"
               onpaste="handleComposerPaste(event, '${defaultDate || ''}', '${defaultColId || ''}')"
-              placeholder="${isPageMode ? 'Escribe el nombre de la nueva hoja y presiona Enter...' : (isEventMode ? 'Título del evento...' : defaultPlaceholder)}"
+              placeholder="${isPageMode ? 'Nombre de la hoja…' : (isEventMode ? 'Título del evento...' : defaultPlaceholder)}"
               class="flex-1 bg-transparent text-sm text-white placeholder-neutral-500 focus:outline-none resize-none leading-relaxed py-1 overflow-y-auto"></textarea>
             <div class="flex items-center gap-1 shrink-0 pt-0.5">
               <button type="button" onclick="triggerImageUpload('entry', null, '${defaultDate || ''}', '${defaultColId || ''}')" title="Subir imagen"
@@ -1710,9 +1710,11 @@
           { key: 'nota', label: '— Nota', action: `selectSlashCommand('note')` },
           { key: 'evento', label: '○ Evento (con fecha y hora)', action: `selectSlashCommand('event')` },
           { key: 'hoja', label: 'Nueva Hoja (documento)', action: `selectSlashCommand('page')` }
-        ].filter(c => c.key.includes(q));
+        ].filter(c => c.key.includes(q))
+          .sort((a, b) => Number(b.key.startsWith(q)) - Number(a.key.startsWith(q)));
         if (cmds.length) {
-          menu.innerHTML = cmds.map(c => `<button type="button" onclick="${c.action}" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">${c.label}</button>`).join('');
+          menu.innerHTML = cmds.map(c => `<button type="button" data-slash-cmd onclick="${c.action}" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">${c.label}</button>`).join('');
+          highlightSlashOption(0);
           menu.classList.remove('hidden');
           return;
         }
@@ -1730,6 +1732,19 @@
       menu.classList.add('hidden');
     }
 
+    // Opciones del menú de comandos / si está abierto (el de @colección no cuenta)
+    function getOpenSlashOptions() {
+      const menu = document.getElementById('composerSlashMenu');
+      return menu && !menu.classList.contains('hidden') ? [...menu.querySelectorAll('[data-slash-cmd]')] : [];
+    }
+
+    let slashOptionIdx = 0;
+
+    function highlightSlashOption(idx) {
+      slashOptionIdx = idx;
+      document.querySelectorAll('#composerSlashMenu [data-slash-cmd]').forEach((b, i) => b.classList.toggle('bg-neutral-800', i === idx));
+    }
+
     function selectSlashCommand(cmd) {
       const inp = document.getElementById('quickComposerInput');
       if (inp) inp.value = '';
@@ -1741,6 +1756,7 @@
         composerBulletType = cmd;
       }
       renderMainBody();
+      document.getElementById('quickComposerInput')?.focus();
       setTimeout(() => document.getElementById('quickComposerInput')?.focus(), 40);
     }
 
@@ -1754,6 +1770,20 @@
     }
 
     function handleComposerKeydown(e, defaultDate, defaultColId) {
+      const options = e.isComposing ? [] : getOpenSlashOptions();
+      if (options.length && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (e.key === 'Tab' || e.key === 'Enter') {
+          e.preventDefault();
+          (options[slashOptionIdx] || options[0]).click();
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          highlightSlashOption((slashOptionIdx + step + options.length) % options.length);
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         document.getElementById('composerSlashMenu')?.classList.add('hidden');
         if (composerPagePromptMode) { composerPagePromptMode = false; renderMainBody(); }
@@ -1773,6 +1803,7 @@
       if (composerPagePromptMode) {
         composerPagePromptMode = false;
         createNewPageEntry(rawText, defaultDate || null, defaultColId || null);
+        document.querySelector('#pageBlocksScrollContainer [contenteditable="true"]')?.focus();
         return;
       }
 
