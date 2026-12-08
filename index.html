@@ -3681,7 +3681,7 @@
         `;
         requestAnimationFrame(() => initInteractiveGraph());
       } else if (currentView === 'trash') {
-        const deleted = state.entries.filter(e => e.deleted);
+        const deleted = state.entries.filter(e => e.deleted && !e.purged);
         body.innerHTML = `
           <div class="max-w-3xl space-y-2">
             ${deleted.length ? deleted.map(e => `
@@ -4317,11 +4317,31 @@
 
     function restoreDeletedEntry(id) {
       const e = state.entries.find(x => x.id === id);
-      if (e) { e.deleted = false; saveState(); renderAll(); }
+      if (e && !e.purged) { e.deleted = false; saveState(); renderAll(); }
+    }
+
+    // Borrado definitivo: la entrada se vacía y queda como marca ("purged") para que los demás
+    // dispositivos también la quiten. Nunca se deduce un borrado porque falte una entrada.
+    // purgeRev es el momento del último borrado o recuperación: el más reciente gana.
+    function getPurgeRev(e) {
+      return Number((e && e.purgeRev) || 0);
+    }
+
+    function makePurgedEntry(e) {
+      const purgeRev = getPurgeRev(e);
+      return { id: e.id, type: 'task', status: 'open', text: '', deleted: true, purged: true, purgeRev, updatedAt: Number(e.updatedAt || purgeRev) };
     }
 
     function purgeDeletedEntry(id) {
-      state.entries = state.entries.filter(x => x.id !== id);
+      const idx = state.entries.findIndex(x => x.id === id);
+      const e = state.entries[idx];
+      if (!e || !e.deleted || e.purged) return;
+      const name = String(e.text || '').trim().slice(0, 80);
+      if (!confirm(`¿Borrar ${name ? '"' + name + '"' : 'este elemento'} PARA SIEMPRE?
+
+El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus demás dispositivos. No se puede deshacer.`)) return;
+      const rev = Math.max(Date.now(), getPurgeRev(e) + 1);
+      state.entries[idx] = makePurgedEntry({ id, purgeRev: rev, updatedAt: rev });
       saveState();
       renderAll();
     }
@@ -4494,6 +4514,10 @@
         b.forEach(item => {
           if (!item || !item.id) return;
           const prev = map.get(item.id);
+          if (prev && getPurgeRev(item) !== getPurgeRev(prev)) {
+            if (getPurgeRev(item) > getPurgeRev(prev)) map.set(item.id, item);
+            return;
+          }
           if (!prev || Number(item.updatedAt || item.createdAt || 0) > Number(prev.updatedAt || prev.createdAt || 0)) {
             map.set(item.id, item);
           }
@@ -4521,6 +4545,23 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
+          // Un respaldo nunca borra entradas; solo puede recuperarlas si el usuario lo acepta
+          if (Array.isArray(parsed.entries)) {
+            parsed.entries = parsed.entries.filter(x => x && !x.purged);
+            const purgedById = new Map(state.entries.filter(x => x.purged).map(x => [x.id, x]));
+            const recoverable = parsed.entries.filter(x => purgedById.has(x.id));
+            const recover = recoverable.length > 0 && confirm(`Este respaldo contiene ${recoverable.length} elemento(s) que borraste para siempre.
+
+Aceptar: recuperarlos.
+Cancelar: importar lo demás sin recuperarlos.`);
+            const now = Date.now();
+            recoverable.forEach(x => {
+              x.purged = false;
+              x.deleted = x.deleted === true; // explícito, para reemplazar el de la marca en la nube
+              x.purgeRev = recover ? Math.max(now, getPurgeRev(purgedById.get(x.id)) + 1) : 0;
+              if (recover) x.updatedAt = now;
+            });
+          }
           state = mergeStatesById(state, parsed);
           saveState();
           renderAll();
@@ -4803,6 +4844,8 @@
     let lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
     let lastSyncTimeStr = '—';
     let isApplyingRemote = false;
+    let entriesCloudRead = false;      // ya se leyó la nube en esta sesión
+    let purgedWaitingForCloud = false; // hay borrados definitivos esperando esa lectura
 
     function resolveFirebaseConfig() {
       try {
@@ -5000,6 +5043,7 @@
 
     function startRealtimeListeners() {
       detachListeners();
+      entriesCloudRead = false;
       if (!fbDb || !currentUser) return;
 
       const handleSnapshotError = (err) => {
@@ -5042,6 +5086,17 @@
             const data = deserializeFromFirestore({ ...docSnap.data(), id: docSnap.id });
             lastSyncedMap[colName][data.id] = stableStringify(serializeForFirestore(data));
             const idx = state[colName].findIndex(x => x.id === data.id);
+            if (colName === 'entries' && idx !== -1) {
+              // Borrado definitivo o recuperación: gana la decisión más reciente
+              const remRev = getPurgeRev(data);
+              const locRev = getPurgeRev(state.entries[idx]);
+              if (remRev < locRev) return;
+              if (remRev > locRev || data.purged) {
+                if (remRev > locRev) changed = true;
+                state.entries[idx] = data.purged ? makePurgedEntry(data) : data;
+                return;
+              }
+            }
             if (idx === -1) {
               if (colName === 'collections' && data.collapsed === undefined) data.collapsed = true;
               state[colName].push(data);
@@ -5084,7 +5139,16 @@
       ['collections', 'entries', 'habits', 'reflections'].forEach((colName) => {
         const unsub = onSnapshot(
           userColRef(colName),
-          (snap) => mergeCollectionSnapshot(colName, snap),
+          (snap) => {
+            mergeCollectionSnapshot(colName, snap);
+            if (colName === 'entries' && !snap.metadata.fromCache) {
+              entriesCloudRead = true;
+              if (purgedWaitingForCloud) {
+                purgedWaitingForCloud = false;
+                window.CloudSync.schedulePush();
+              }
+            }
+          },
           handleSnapshotError
         );
         unsubscribers.push(unsub);
@@ -5112,7 +5176,12 @@
           for (const item of list) {
             if (!item || !item.id) continue;
             currentIds.add(item.id);
-            const clean = serializeForFirestore(item);
+            const isPurged = colName === 'entries' && item.purged === true;
+            if (isPurged && !entriesCloudRead) {
+              purgedWaitingForCloud = true;
+              continue;
+            }
+            const clean = serializeForFirestore(isPurged ? makePurgedEntry(item) : item);
             const prevStr = lastSyncedMap[colName][item.id];
             const curStr = stableStringify(clean);
             if (forceAll || prevStr !== curStr) {
@@ -5159,7 +5228,8 @@
           try {
             const batch = writeBatch(fbDb);
             chunk.forEach(op => {
-              batch.set(userDocRef(op.colName, op.id), op.data, { merge: true });
+              // La marca de borrado reemplaza todo el documento para vaciar su contenido en la nube
+              batch.set(userDocRef(op.colName, op.id), op.data, { merge: !(op.colName === 'entries' && op.data.purged === true) });
             });
             await batch.commit();
             chunk.forEach(op => {
@@ -5170,7 +5240,7 @@
             console.warn('Lote falló, reintentando documento por documento:', batchErr);
             for (const op of chunk) {
               try {
-                await setDoc(userDocRef(op.colName, op.id), op.data, { merge: true });
+                await setDoc(userDocRef(op.colName, op.id), op.data, { merge: !(op.colName === 'entries' && op.data.purged === true) });
                 lastSyncedMap[op.colName][op.id] = stableStringify(op.data);
                 syncedCount++;
               } catch (docErr) {
