@@ -894,7 +894,8 @@
         ],
         entries: [],
         habits: [],
-        reflections: {}
+        reflections: {},
+        trashCards: []
       };
     }
 
@@ -907,7 +908,8 @@
             collections: Array.isArray(parsed.collections) ? parsed.collections : [],
             entries: Array.isArray(parsed.entries) ? parsed.entries : [],
             habits: Array.isArray(parsed.habits) ? parsed.habits : [],
-            reflections: parsed.reflections && typeof parsed.reflections === 'object' ? parsed.reflections : {}
+            reflections: parsed.reflections && typeof parsed.reflections === 'object' ? parsed.reflections : {},
+            trashCards: Array.isArray(parsed.trashCards) ? parsed.trashCards : []
           };
         }
       } catch (e) {}
@@ -1164,11 +1166,91 @@
     }
 
     // Helpers de colecciones y entradas
-    function getEntryCollectionIds(e) {
+    // Todas las colecciones anotadas en la entrada, aunque estén en la Papelera o ya no existan
+    function getRawCollectionIds(e) {
       if (!e) return [];
       const arr = Array.isArray(e.collectionIds) ? [...e.collectionIds] : [];
       if (e.collectionId && !arr.includes(e.collectionId)) arr.push(e.collectionId);
       return arr.filter(Boolean);
+    }
+
+    // Solo las colecciones visibles
+    function getEntryCollectionIds(e) {
+      const raw = getRawCollectionIds(e);
+      if (!raw.length) return raw;
+      const hidden = getHiddenRefIds('collection');
+      return raw.filter(id => !hidden.has(id) && state.collections.some(c => c.id === id));
+    }
+
+    // Fichas de la Papelera: una colección o un hábito borrado NO se modifica; una ficha aparte dice que está
+    // en la Papelera y la app lo oculta. status: 'trashed' (en la Papelera), 'restored' o 'purged' (para siempre).
+    // purgeRev sube al borrar para siempre o al recuperar de un respaldo; rev, en cada cambio. El mayor gana.
+    const cardIdsCache = new Map();
+
+    function parseCardIds(json) {
+      if (!json) return [];
+      if (!cardIdsCache.has(json)) {
+        let ids = [];
+        try { ids = JSON.parse(json); } catch (e) {}
+        cardIdsCache.set(json, Array.isArray(ids) ? ids : []);
+      }
+      return cardIdsCache.get(json);
+    }
+
+    function getTrashedCards() {
+      return (state.trashCards || []).filter(c => c.status === 'trashed');
+    }
+
+    function getHiddenRefIds(kind, statuses = ['trashed', 'purged']) {
+      const ids = new Set();
+      (state.trashCards || []).forEach(c => {
+        if (c.kind === kind && statuses.includes(c.status)) parseCardIds(c.refIdsJson).forEach(id => ids.add(id));
+      });
+      return ids;
+    }
+
+    function getActiveCollections() {
+      const hidden = getHiddenRefIds('collection');
+      return hidden.size ? state.collections.filter(c => !hidden.has(c.id)) : state.collections;
+    }
+
+    function getActiveHabits() {
+      const hidden = getHiddenRefIds('habit');
+      return hidden.size ? state.habits.filter(h => !hidden.has(h.id)) : state.habits;
+    }
+
+    // Entradas que están dentro de la ficha: sin fecha, aún en esa colección y en ninguna otra visible
+    function getCardEntries(card) {
+      const listed = new Set(parseCardIds(card.entryIdsJson));
+      if (!listed.size) return [];
+      const cols = new Set(parseCardIds(card.refIdsJson));
+      return state.entries.filter(e => listed.has(e.id) && !e.deleted && !e.date && !e.periodScope
+        && getRawCollectionIds(e).some(id => cols.has(id)) && getEntryCollectionIds(e).length === 0);
+    }
+
+    function getHiddenEntryIds() {
+      const hidden = new Set();
+      getTrashedCards().forEach(card => getCardEntries(card).forEach(e => hidden.add(e.id)));
+      // Lo de dentro (líneas de una hoja, subtareas) se oculta con su elemento
+      let grew = hidden.size > 0;
+      while (grew) {
+        grew = false;
+        state.entries.forEach(e => {
+          if (e.parentId && hidden.has(e.parentId) && !hidden.has(e.id)) { hidden.add(e.id); grew = true; }
+        });
+      }
+      return hidden;
+    }
+
+    // Opciones para elegir colección; conserva la actual aunque esté en la Papelera
+    function getSelectableCollections(currentId = '') {
+      const active = getActiveCollections();
+      const cur = currentId && !active.some(c => c.id === currentId) ? state.collections.find(c => c.id === currentId) : null;
+      return cur ? [...active, cur] : active;
+    }
+
+    function getSelectedCollectionId(e) {
+      return getEntryCollectionIds(e)[0] || getRawCollectionIds(e).find(id => state.collections.some(c => c.id === id)) || '';
     }
 
     function entryBelongsToCollection(e, colId) {
@@ -1176,7 +1258,8 @@
     }
 
     function getActiveEntries() {
-      return state.entries.filter(e => !e.deleted);
+      const hidden = getHiddenEntryIds();
+      return state.entries.filter(e => !e.deleted && !hidden.has(e.id));
     }
 
     function applyFilters(list) {
@@ -1222,7 +1305,7 @@
       const sel = document.getElementById('filterCollectionSelect');
       if (!sel) return;
       sel.innerHTML = '<option value="all">Todas las colecciones</option>' +
-        state.collections.map(c => `<option value="${c.id}" ${filterCollectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+        getActiveCollections().map(c => `<option value="${c.id}" ${filterCollectionId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
     }
 
     function handleSearchInput(val) { searchQuery = val; renderMainBody(); }
@@ -1274,11 +1357,11 @@
       document.getElementById('inboxCountBadge').textContent = inboxCount;
 
       const todayIso = toIsoDate(new Date());
-      const habitsDoneToday = state.habits.filter(h => h.logs && h.logs[todayIso]).length;
-      document.getElementById('habitsSummaryBadge').textContent = `${habitsDoneToday}/${state.habits.length}`;
+      const habitsDoneToday = getActiveHabits().filter(h => h.logs && h.logs[todayIso]).length;
+      document.getElementById('habitsSummaryBadge').textContent = `${habitsDoneToday}/${getActiveHabits().length}`;
 
       const pagesCount = active.filter(e => e.type === 'page').length;
-      document.getElementById('graphNodesBadge').textContent = state.collections.length + pagesCount;
+      document.getElementById('graphNodesBadge').textContent = getActiveCollections().length + pagesCount;
 
       // Tabs de escala
       document.querySelectorAll('.scale-tab').forEach(btn => {
@@ -1302,9 +1385,11 @@
 
       // Árbol de colecciones
       const renderColBranch = (parentId = null, depth = 0) => {
-        const cols = state.collections.filter(c => (c.parentId || null) === parentId);
+        // Si la colección madre no está visible, la subcolección pasa al nivel principal
+        const visible = getActiveCollections();
+        const cols = visible.filter(c => (visible.some(p => p.id === c.parentId) ? c.parentId : null) === parentId);
         return cols.map(c => {
-          const children = state.collections.filter(ch => ch.parentId === c.id);
+          const children = visible.filter(ch => ch.parentId === c.id);
           const count = active.filter(e => entryBelongsToCollection(e, c.id) && !e.parentId).length;
           const isAct = currentView === 'collection' && activeCollectionId === c.id;
           return `
@@ -1487,6 +1572,10 @@
       if (openActionsEntryId === id) openActionsEntryId = null;
       saveState();
       renderAll();
+      showMovedToTrash();
+    }
+
+    function showMovedToTrash() {
       const where = window.innerWidth < 1024 ? 'Está en el menú ☰, abajo.' : 'Está abajo, en la barra lateral.';
       showToast(`Movido a la Papelera. ${where} Toca aquí para abrirla.`, 6000, () => navigate('trash'));
     }
@@ -1514,7 +1603,7 @@
         text: '',
         date: parent.date || null,
         collectionId: parent.collectionId || null,
-        collectionIds: getEntryCollectionIds(parent),
+        collectionIds: getRawCollectionIds(parent),
         urgent: false,
         parentId: parentId,
         createdAt: Date.now()
@@ -1690,7 +1779,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-neutral-800/70 text-xs">
               <select onchange="composerCollectionId=this.value" class="bg-[#222222] rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
                 <option value="">Sin colección</option>
-                ${state.collections.map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
+                ${getActiveCollections().map(c => `<option value="${c.id}" ${(composerCollectionId || defaultColId) === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
               </select>
               <button type="button" onclick="submitQuickComposer('${defaultDate || ''}', '${defaultColId || ''}')" class="px-3.5 py-1.5 rounded-xl bg-neutral-100 hover:bg-white text-neutral-950 font-semibold">Añadir</button>
             </div>
@@ -1722,7 +1811,7 @@
       const atMatch = val.match(/@([^\s@]*)$/);
       if (atMatch) {
         const q = atMatch[1].toLowerCase();
-        const cols = state.collections.filter(c => c.name.toLowerCase().includes(q)).slice(0, 6);
+        const cols = getActiveCollections().filter(c => c.name.toLowerCase().includes(q)).slice(0, 6);
         if (cols.length) {
           menu.innerHTML = cols.map(c => `<button type="button" onclick="pickComposerCollectionMention('${c.id}', '${escapeHtml(c.name)}')" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">@${escapeHtml(c.name)}</button>`).join('');
           menu.classList.remove('hidden');
@@ -2089,7 +2178,7 @@
     function renderPageEditorView(pg) {
       closePageSlashMenu();
       const blocks = ensurePageBlocks(pg.id);
-      const colId = getEntryCollectionIds(pg)[0] || '';
+      const colId = getSelectedCollectionId(pg);
       let numCounter = 0;
       const blocksHtml = blocks.map(b => {
         if (b.blockKind === 'numbered') numCounter++;
@@ -2104,7 +2193,7 @@
             <div class="flex items-center gap-2">
               <select onchange="updatePageCollection('${pg.id}', this.value)" class="bg-[#1a1a1a] rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
                 <option value="">Sin colección</option>
-                ${state.collections.map(c => `<option value="${c.id}" ${colId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
+                ${getSelectableCollections(colId).map(c => `<option value="${c.id}" ${colId === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('')}
               </select>
               <input type="date" value="${pg.date || ''}" onchange="updatePageField('${pg.id}', 'date', this.value || null)" class="bg-[#1a1a1a] rounded-xl px-2.5 py-1.5 text-neutral-300 focus:outline-none">
             </div>
@@ -3153,9 +3242,9 @@
       document.getElementById('editEventTimeInput').value = e.eventTime || '';
       document.getElementById('editEventDescInput').value = e.eventDesc || '';
       const sel = document.getElementById('editEventColSelect');
-      const curCol = getEntryCollectionIds(e)[0] || '';
+      const curCol = getSelectedCollectionId(e);
       sel.innerHTML = '<option value="">Sin colección</option>' +
-        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+        getSelectableCollections(curCol).map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
       const m = document.getElementById('editEventModal');
       m.classList.remove('hidden'); m.classList.add('flex');
     }
@@ -3186,9 +3275,9 @@
       if (!e) return;
       assigningEntryId = id;
       const sel = document.getElementById('assignEntryColSelect');
-      const curCol = getEntryCollectionIds(e)[0] || '';
+      const curCol = getSelectedCollectionId(e);
       sel.innerHTML = '<option value="">Sin colección</option>' +
-        state.collections.map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
+        getSelectableCollections(curCol).map(c => `<option value="${c.id}" ${curCol === c.id ? 'selected' : ''}>@${escapeHtml(c.name)}</option>`).join('');
       document.getElementById('assignEntryDateInput').value = e.date || '';
       const m = document.getElementById('entryAssignModal');
       m.classList.remove('hidden'); m.classList.add('flex');
@@ -3563,7 +3652,7 @@
         `;
       } else if (currentView === 'collection') {
         const colItems = active.filter(e => entryBelongsToCollection(e, activeCollectionId));
-        const subCols = state.collections.filter(c => (c.parentId || null) === activeCollectionId);
+        const subCols = getActiveCollections().filter(c => (c.parentId || null) === activeCollectionId);
         const allActiveRaw = getActiveEntries();
         body.innerHTML = `
           <div class="max-w-4xl space-y-5">
@@ -3571,7 +3660,7 @@
               <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                 ${subCols.map(sc => {
                   const scCount = allActiveRaw.filter(e => entryBelongsToCollection(e, sc.id) && !e.parentId).length;
-                  const nestedColsCount = state.collections.filter(c => c.parentId === sc.id).length;
+                  const nestedColsCount = getActiveCollections().filter(c => c.parentId === sc.id).length;
                   return `
                     <div onclick="navigate('collection', '${sc.id}')"
                       class="group bg-[#171717] hover:bg-[#1e1e1e] rounded-2xl p-4 cursor-pointer transition flex flex-col justify-between min-h-[104px]">
@@ -3637,9 +3726,9 @@
               </div>
             </div>
 
-            ${state.habits.length ? `
+            ${getActiveHabits().length ? `
               <div class="grid gap-3 grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">
-                ${state.habits.map(h => {
+                ${getActiveHabits().map(h => {
                   const logs = h.logs || {};
                   const monthCount = Object.keys(logs).filter(k => k.startsWith(monthPrefix) && logs[k]).length;
                   let cellsHtml = '<div></div>'.repeat(startOffset);
@@ -3716,14 +3805,27 @@
         requestAnimationFrame(() => initInteractiveGraph());
       } else if (currentView === 'trash') {
         const deleted = getTrashEntries();
+        const cards = getTrashedCards();
         body.innerHTML = `
           <div class="max-w-3xl space-y-2">
-            ${deleted.length ? `
+            ${deleted.length + cards.length ? `
               <div class="flex items-center justify-between gap-3 pb-1 text-xs">
                 <span class="text-neutral-500">Lo que lleva ${TRASH_DAYS} días en la Papelera se borra para siempre.</span>
                 <button onclick="emptyTrash()" class="px-2.5 py-1 rounded-lg bg-[#222222] text-red-400 shrink-0">Vaciar papelera</button>
               </div>
             ` : ''}
+            ${cards.map(c => `
+              <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="text-neutral-300 truncate">${c.kind === 'habit' ? 'Hábito' : 'Colección'} «${escapeHtml(cardName(c))}»</div>
+                  <div class="text-[11px] text-neutral-500">${cardContentText(c)} · ${trashCountdownText(c)}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button onclick="restoreTrashCard('${c.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-neutral-200">Restaurar</button>
+                  <button onclick="purgeTrashCard('${c.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
+                </div>
+              </div>
+            `).join('')}
             ${deleted.length ? deleted.map(e => `
               <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
                 <div class="min-w-0">
@@ -3735,7 +3837,7 @@
                   <button onclick="purgeDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
                 </div>
               </div>
-            `).join('') : '<div class="text-xs text-neutral-500 py-4">La papelera está vacía.</div>'}
+            `).join('') : (cards.length ? '' : '<div class="text-xs text-neutral-500 py-4">La papelera está vacía.</div>')}
           </div>
         `;
       }
@@ -3816,7 +3918,7 @@
       };
 
       // 1. Colecciones y subcolecciones
-      state.collections.forEach(c => {
+      getActiveCollections().forEach(c => {
         addNode({
           id: `col:${c.id}`,
           kind: c.parentId ? 'subcollection' : 'collection',
@@ -3826,7 +3928,7 @@
           refId: c.id
         });
       });
-      state.collections.forEach(c => {
+      getActiveCollections().forEach(c => {
         if (c.parentId) addEdge(`col:${c.parentId}`, `col:${c.id}`);
       });
 
@@ -4283,10 +4385,13 @@
     }
 
     function deleteHabit(hid) {
-      state.habits = state.habits.filter(h => h.id !== hid);
+      const h = getActiveHabits().find(x => x.id === hid);
+      if (!h) return;
+      if (!confirm(`¿Mover el hábito «${h.name}» a la Papelera?\n\nSe conserva su historial (${plural(habitDays(h), 'día marcado', 'días marcados')}). Puedes restaurarlo durante ${TRASH_DAYS} días.`)) return;
+      moveToTrashCard('habit', h, [h.id], []);
       saveState();
       renderAll();
-      showToast('Hábito eliminado');
+      showMovedToTrash();
     }
 
     function shiftHabitsMonth(delta) {
@@ -4400,20 +4505,122 @@
       state.entries[idx] = makePurgedEntry({ id: e.id, purgeRev: rev, updatedAt: rev });
     }
 
+    function plural(n, one, many) {
+      return `${n} ${n === 1 ? one : many}`;
+    }
+
+    function habitDays(h) {
+      return Object.values((h && h.logs) || {}).filter(Boolean).length;
+    }
+
+    function getCardObject(card) {
+      return (card.kind === 'habit' ? state.habits : state.collections).find(x => x.id === card.refId);
+    }
+
+    function cardName(card) {
+      return (getCardObject(card) || card).name || 'Sin nombre';
+    }
+
+    // Subcolecciones y elementos sin fecha que se van con la ficha
+    function cardContentCount(card) {
+      return card.kind === 'habit' ? 0 : parseCardIds(card.refIdsJson).length - 1 + getCardEntries(card).length;
+    }
+
+    function cardContentText(card) {
+      if (card.kind === 'habit') return plural(habitDays(getCardObject(card)), 'día marcado', 'días marcados');
+      return 'contiene ' + plural(cardContentCount(card), 'elemento', 'elementos');
+    }
+
+    function moveToTrashCard(kind, obj, refIds, entryIds) {
+      const id = kind + '_' + obj.id;
+      const prev = state.trashCards.find(c => c.id === id);
+      const card = {
+        id, kind, refId: obj.id, name: obj.name || '', status: 'trashed',
+        refIdsJson: JSON.stringify(refIds), entryIdsJson: JSON.stringify(entryIds),
+        trashedAt: null, purgeRev: getPurgeRev(prev),
+        rev: Math.max(Date.now(), Number(prev?.rev || 0) + 1), updatedAt: Number(prev?.updatedAt || 0)
+      };
+      state.trashCards = state.trashCards.filter(c => c.id !== id).concat(card);
+    }
+
+    // Mayor que 0 si a es más reciente que b
+    function compareCards(a, b) {
+      return (getPurgeRev(a) - getPurgeRev(b)) || (Number(a.rev || 0) - Number(b.rev || 0));
+    }
+
+    // Quita de este dispositivo las colecciones y hábitos que se borraron para siempre
+    function applyPurgedCards() {
+      const cols = getHiddenRefIds('collection', ['purged']);
+      const habs = getHiddenRefIds('habit', ['purged']);
+      const before = state.collections.length + state.habits.length;
+      if (cols.size) state.collections = state.collections.filter(c => !cols.has(c.id));
+      if (habs.size) state.habits = state.habits.filter(h => !habs.has(h.id));
+      return state.collections.length + state.habits.length !== before;
+    }
+
+    function makePurgedCard(card, now) {
+      return { ...card, name: '', status: 'purged', entryIdsJson: '[]', trashedAt: null, purgeRev: Math.max(now, getPurgeRev(card) + 1), rev: Math.max(now, Number(card.rev || 0) + 1) };
+    }
+
+    function purgeCardNow(cardId) {
+      const idx = state.trashCards.findIndex(c => c.id === cardId && c.status === 'trashed');
+      if (idx === -1) return;
+      const entryIds = getCardEntries(state.trashCards[idx]).map(e => e.id);
+      state.trashCards[idx] = makePurgedCard(state.trashCards[idx], Date.now());
+      entryIds.forEach(id => purgeEntryAt(state.entries.findIndex(e => e.id === id)));
+      applyPurgedCards();
+    }
+
+    function restoreTrashCard(cardId) {
+      const card = state.trashCards.find(c => c.id === cardId && c.status === 'trashed');
+      if (!card) return;
+      const obj = getCardObject(card);
+      const norm = x => String(x?.name || '').trim().toLowerCase();
+      const others = card.kind === 'habit' ? getActiveHabits() : getActiveCollections();
+      const repeated = obj && others.some(x => x.id !== obj.id && norm(x) === norm(obj));
+      card.status = 'restored';
+      card.trashedAt = null;
+      card.rev = Math.max(Date.now(), Number(card.rev || 0) + 1);
+      saveState();
+      renderAll();
+      if (repeated) showToast(`Restaurado. Ya había ${card.kind === 'habit' ? 'otro hábito' : 'otra colección'} con el nombre «${obj.name}»: quedan por separado y puedes cambiar un nombre.`, 8000);
+      else showToast('Restaurado');
+    }
+
+    function purgeTrashCard(cardId) {
+      const card = state.trashCards.find(c => c.id === cardId && c.status === 'trashed');
+      if (!card) return;
+      const n = cardContentCount(card);
+      const extra = card.kind === 'habit'
+        ? `Se perderá todo su historial (${cardContentText(card)}).`
+        : `${n ? `También se ${n === 1 ? 'borrará' : 'borrarán'} ${plural(n, 'elemento que contiene', 'elementos que contiene')}. ` : ''}Lo que tiene fecha se queda en su día.`;
+      if (!confirm(`¿Borrar ${card.kind === 'habit' ? 'el hábito' : 'la colección'} «${cardName(card)}» PARA SIEMPRE?\n\n${extra}\n\nEl borrado es permanente en todos tus dispositivos y en la nube. No se podrá recuperar.`)) return;
+      purgeCardNow(cardId);
+      saveState();
+      renderAll();
+    }
+
     function emptyTrash() {
       const ids = getTrashEntries().map(e => e.id);
-      if (!ids.length) return;
+      const cards = getTrashedCards();
+      const count = ids.length + cards.length;
+      if (!count) return;
       if (!window.CloudSync?.canEmptyTrash()) {
         showToast('Para vaciar la Papelera necesitas internet y haber sincronizado con tu cuenta', 5000);
         return;
       }
-      const what = ids.length === 1 ? 'el único elemento' : `los ${ids.length} elementos`;
-      const ends = ids.length === 1 ? 'Se eliminará' : 'Se eliminarán';
-      if (!confirm(`¿Borrar PARA SIEMPRE ${what} de la Papelera?\n\n${ends} de este dispositivo, de la nube y de tus demás dispositivos. No se puede deshacer.`)) return;
+      const what = count === 1 ? 'el único elemento' : `los ${count} elementos`;
+      const inside = cards.reduce((sum, c) => sum + cardContentCount(c), 0);
+      const one = count + inside === 1;
+      const ends = one ? 'Se eliminará' : 'Se eliminarán';
+      const cardLines = cards.map(c => `\n• ${c.kind === 'habit' ? 'Hábito' : 'Colección'} «${cardName(c)}»: ${cardContentText(c)}`).join('');
+      const detail = cards.length ? `\n\nIncluye:${cardLines}${inside ? `\n\nEn total se borrarán ${count + inside} elementos.` : ''}` : '';
+      if (!confirm(`¿Borrar PARA SIEMPRE ${what} de la Papelera?${detail}\n\n${ends} de este dispositivo, de la nube y de tus demás dispositivos. No se ${one ? 'podrá' : 'podrán'} recuperar.`)) return;
       ids.forEach(id => {
         const idx = state.entries.findIndex(x => x.id === id && x.deleted && !x.purged);
         if (idx !== -1) purgeEntryAt(idx);
       });
+      cards.forEach(c => purgeCardNow(c.id));
       saveState();
       renderAll();
       showToast('Papelera vaciada');
@@ -4438,7 +4645,7 @@
       const name = String(e.text || '').trim().slice(0, 80);
       if (!confirm(`¿Borrar ${name ? '"' + name + '"' : 'este elemento'} PARA SIEMPRE?
 
-El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus demás dispositivos. No se puede deshacer.`)) return;
+El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus demás dispositivos. No se podrá recuperar.`)) return;
       purgeEntryAt(idx);
       saveState();
       renderAll();
@@ -4454,7 +4661,7 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
       if (col) delBtn.classList.remove('hidden'); else delBtn.classList.add('hidden');
       const sel = document.getElementById('colParentSelect');
       sel.innerHTML = '<option value="">Ninguna (raíz)</option>' +
-        state.collections.filter(c => c.id !== colId).map(c => `<option value="${c.id}" ${col && col.parentId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
+        getSelectableCollections(col ? col.parentId : '').filter(c => c.id !== colId).map(c => `<option value="${c.id}" ${col && col.parentId === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -4481,11 +4688,40 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
     }
 
     function deleteActiveModalCollection() {
-      if (!editingCollectionId) return;
-      state.collections = state.collections.filter(c => c.id !== editingCollectionId);
+      const col = getActiveCollections().find(c => c.id === editingCollectionId);
+      if (!col) return;
+      // La colección y todas sus subcolecciones visibles
+      const ids = new Set([col.id]);
+      let grew = true;
+      while (grew) {
+        grew = false;
+        getActiveCollections().forEach(c => {
+          if (ids.has(c.parentId) && !ids.has(c.id)) { ids.add(c.id); grew = true; }
+        });
+      }
+      const inside = getActiveEntries().filter(e => !e.parentId && getEntryCollectionIds(e).some(id => ids.has(id)));
+      const dated = inside.filter(e => e.date || e.periodScope);
+      const undated = inside.filter(e => !e.date && !e.periodScope && getEntryCollectionIds(e).every(id => ids.has(id)));
+      const shared = inside.length - dated.length - undated.length;
+      const subs = ids.size - 1;
+      const parts = [];
+      if (subs) parts.push(plural(subs, 'subcolección', 'subcolecciones'));
+      if (undated.length) parts.push(plural(undated.length, 'elemento sin fecha', 'elementos sin fecha'));
+      const total = subs + inside.length;
+      const msg = `¿Mover la colección «${col.name}» a la Papelera?\n\n`
+        + (total ? `Tiene ${plural(total, 'elemento', 'elementos')} en total.\n` : 'Está vacía.\n')
+        + (parts.length ? `Se ${subs + undated.length === 1 ? 'va' : 'van'} con ella: ${parts.join(' y ')}.\n` : '')
+        + (dated.length ? `${dated.length === 1 ? 'Se queda' : 'Se quedan'} en su día: ${plural(dated.length, 'elemento con fecha', 'elementos con fecha')}.\n` : '')
+        + (shared ? `${shared === 1 ? 'Se queda' : 'Se quedan'} en su otra colección: ${plural(shared, 'elemento', 'elementos')}.\n` : '')
+        + `\nPuedes restaurarla durante ${TRASH_DAYS} días.`;
+      if (!confirm(msg)) return;
+      moveToTrashCard('collection', col, [...ids], undated.map(e => e.id));
+      if (ids.has(composerCollectionId)) composerCollectionId = '';
+      if (ids.has(filterCollectionId)) filterCollectionId = 'all';
       saveState();
       closeCollectionModal();
       navigate('scale');
+      showMovedToTrash();
     }
 
     function openCalendarJump() {
@@ -4622,6 +4858,13 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
         });
         return Array.from(map.values());
       };
+      const mergeCards = (a = [], b = []) => {
+        const map = new Map(a.map(c => [c.id, c]));
+        b.forEach(c => {
+          if (c && c.id && (!map.has(c.id) || compareCards(c, map.get(c.id)) > 0)) map.set(c.id, c);
+        });
+        return Array.from(map.values());
+      };
       const mergedReflections = { ...(localSt.reflections || {}) };
       Object.entries(remoteSt.reflections || {}).forEach(([k, v]) => {
         if (!mergedReflections[k] || Number(v.updatedAt || 0) > Number(mergedReflections[k].updatedAt || 0)) {
@@ -4632,7 +4875,8 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
         collections: mergeArr(localSt.collections, remoteSt.collections),
         entries: mergeArr(localSt.entries, remoteSt.entries),
         habits: mergeArr(localSt.habits, remoteSt.habits),
-        reflections: mergedReflections
+        reflections: mergedReflections,
+        trashCards: mergeCards(localSt.trashCards, remoteSt.trashCards)
       };
     }
 
@@ -4644,12 +4888,22 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
         try {
           const parsed = JSON.parse(reader.result);
           // Un respaldo nunca borra entradas; solo puede recuperarlas si el usuario lo acepta
+          // De sus fichas solo valen las de cosas que este dispositivo no conoce (siguen en la Papelera, con días nuevos)
+          parsed.trashCards = (Array.isArray(parsed.trashCards) ? parsed.trashCards : []).filter(c => c && c.status === 'trashed'
+            && !state.trashCards.some(x => x.id === c.id)
+            && !(c.kind === 'habit' ? state.habits : state.collections).some(x => x.id === c.refId));
+          parsed.trashCards.forEach(c => { c.trashedAt = null; });
+          const purgedCards = state.trashCards.filter(c => c.status === 'purged');
+          const cardOf = (kind, x) => purgedCards.find(c => c.kind === kind && parseCardIds(c.refIdsJson).includes(x.id));
+          const listOf = key => Array.isArray(parsed[key]) ? parsed[key].filter(x => x && x.id) : [];
+          const lostCards = [...listOf('collections').map(x => cardOf('collection', x)), ...listOf('habits').map(x => cardOf('habit', x))].filter(Boolean);
           if (Array.isArray(parsed.entries)) {
             parsed.entries = parsed.entries.filter(x => x && !x.purged);
             resetImportedTrashDates(parsed.entries);
             const purgedById = new Map(state.entries.filter(x => x.purged).map(x => [x.id, x]));
             const recoverable = parsed.entries.filter(x => purgedById.has(x.id));
-            const recover = recoverable.length > 0 && confirm(`Este respaldo contiene ${recoverable.length} elemento(s) que borraste para siempre.
+            const lost = recoverable.length + lostCards.length;
+            const recover = lost > 0 && confirm(`Este respaldo contiene ${lost} elemento(s) que borraste para siempre.
 
 Aceptar: recuperarlos.
 Cancelar: importar lo demás sin recuperarlos.`);
@@ -4660,8 +4914,16 @@ Cancelar: importar lo demás sin recuperarlos.`);
               x.purgeRev = recover ? Math.max(now, getPurgeRev(purgedById.get(x.id)) + 1) : 0;
               if (recover) x.updatedAt = now;
             });
+            if (recover) {
+              new Set(lostCards).forEach(c => {
+                c.status = 'restored';
+                c.purgeRev = Math.max(now, getPurgeRev(c) + 1);
+                c.rev = Math.max(now, Number(c.rev || 0) + 1);
+              });
+            }
           }
           state = mergeStatesById(state, parsed);
+          applyPurgedCards();
           saveState();
           renderAll();
           showToast('Respaldo importado y fusionado');
@@ -4797,6 +5059,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
             const remoteData = await dlRes.json();
             resetImportedTrashDates(remoteData.entries);
             state = mergeStatesById(state, remoteData);
+            applyPurgedCards();
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           }
         }
@@ -4944,12 +5207,12 @@ Cancelar: importar lo demás sin recuperarlos.`);
     let pushTimer = null;
     let isPushing = false;
     let pendingPush = false;
-    let lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
+    let lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {}, trashCards: {} };
     let lastSyncTimeStr = '—';
     let isApplyingRemote = false;
 
-    // Leer antes de subir: no se envía nada hasta haber leído de la nube estas cuatro partes
-    const SYNC_PARTS = ['collections', 'entries', 'habits', 'reflections'];
+    // Leer antes de subir: no se envía nada hasta haber leído de la nube todas estas partes
+    const SYNC_PARTS = ['collections', 'entries', 'habits', 'reflections', 'trashCards'];
     const cloudReadParts = new Set();
     let listenRetryTimer = null;
 
@@ -5020,7 +5283,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
         return Boolean(state.entries.length || state.habits.length || Object.keys(state.reflections || {}).length);
       }
       if (isPushing) return true;
-      const pending = ['collections', 'entries', 'habits'].some(colName => (state[colName] || []).some(x =>
+      const pending = ['collections', 'entries', 'habits', 'trashCards'].some(colName => (state[colName] || []).some(x =>
         x && x.id && !x.purged && lastSyncedMap[colName][x.id] !== stableStringify(serializeForFirestore(x))));
       return pending || Object.entries(state.reflections || {}).some(([id, v]) =>
         lastSyncedMap.reflections[id] !== stableStringify({ id, mind: v.mind || '', priority: v.priority || '', updatedAt: v.updatedAt || 0 }));
@@ -5270,8 +5533,12 @@ Cancelar: importar lo demás sin recuperarlos.`);
         }
       };
 
+      const lastSnaps = {}; // última lectura de cada parte, por si algo recuperado llegó antes que su ficha
       const mergeCollectionSnapshot = (colName, snap) => {
+        lastSnaps[colName] = snap;
         let changed = false;
+        let revived = false;
+        let cloudOutdated = false; // la nube quedó con una decisión más antigua que la de este dispositivo
         const firstRead = !cloudReadParts.has(colName);
         const unsyncedCopies = [];
 
@@ -5306,13 +5573,8 @@ Cancelar: importar lo demás sin recuperarlos.`);
 
           if (colName === 'collections' || colName === 'habits') {
             snap.docChanges().forEach((chg) => {
-              if (chg.type === 'removed') {
-                const remId = chg.doc.id;
-                const prevLen = state[colName].length;
-                state[colName] = state[colName].filter(x => x.id !== remId);
-                delete lastSyncedMap[colName][remId];
-                if (state[colName].length !== prevLen) changed = true;
-              }
+              // Que falte en la nube no significa que el usuario lo borrara: eso solo lo dice su ficha de la Papelera
+              if (chg.type === 'removed') delete lastSyncedMap[colName][chg.doc.id];
             });
           }
 
@@ -5320,11 +5582,23 @@ Cancelar: importar lo demás sin recuperarlos.`);
             const data = deserializeFromFirestore({ ...docSnap.data(), id: docSnap.id });
             lastSyncedMap[colName][data.id] = stableStringify(serializeForFirestore(data));
             const idx = state[colName].findIndex(x => x.id === data.id);
+            if (colName === 'trashCards') {
+              const newer = idx === -1 ? 1 : compareCards(data, state.trashCards[idx]) || Number(data.updatedAt || 0) - Number(state.trashCards[idx].updatedAt || 0);
+              if (newer > 0) {
+                if (idx !== -1 && state.trashCards[idx].status === 'purged' && data.status !== 'purged') revived = true;
+                if (idx === -1) state.trashCards.push(data);
+                else state.trashCards[idx] = data;
+                changed = true;
+              } else if (newer < 0) {
+                cloudOutdated = true;
+              }
+              return;
+            }
             if (colName === 'entries' && idx !== -1) {
               // Borrado definitivo o recuperación: gana la decisión más reciente
               const remRev = getPurgeRev(data);
               const locRev = getPurgeRev(state.entries[idx]);
-              if (remRev < locRev) return;
+              if (remRev < locRev) { cloudOutdated = true; return; }
               if (remRev > locRev || data.purged) {
                 if (remRev > locRev) changed = true;
                 state.entries[idx] = data.purged ? makePurgedEntry(data) : data;
@@ -5383,6 +5657,10 @@ Cancelar: importar lo demás sin recuperarlos.`);
           });
         }
 
+        if (colName !== 'entries' && colName !== 'reflections' && applyPurgedCards()) changed = true;
+        if (cloudOutdated) window.CloudSync.schedulePush();
+        if (revived) ['collections', 'habits'].forEach(k => { if (lastSnaps[k]) mergeCollectionSnapshot(k, lastSnaps[k]); });
+
         if (unsyncedCopies.length) {
           state.entries.push(...unsyncedCopies);
           showToast(`${unsyncedCopies.length} cambio(s) chocaron con la nube: hay copia en la Papelera`);
@@ -5408,7 +5686,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
         }
       };
 
-      ['collections', 'entries', 'habits', 'reflections'].forEach((colName) => {
+      SYNC_PARTS.forEach((colName) => {
         const unsub = onSnapshot(
           userColRef(colName),
           // Incluye los avisos de estado para saber que se leyó el servidor aunque la nube esté vacía
@@ -5471,18 +5749,60 @@ Cancelar: importar lo demás sin recuperarlos.`);
         });
         if (touched) saveState();
 
-        const trash = getTrashEntries();
+        const trash = [...getTrashEntries(), ...getTrashedCards()];
         if (!trash.length || (!checkExpired && !trash.some(needsStamp))) return;
         const now = await fetchServerNow();
         if (!now || !stillValid()) return;
 
         let stamped = false;
-        getTrashEntries().forEach(e => {
+        [...getTrashEntries(), ...getTrashedCards()].forEach(e => {
           if (needsStamp(e) || Number(e.trashedAt) > now + 60000) { e.trashedAt = now; stamped = true; }
         });
         if (stamped) saveState();
 
         let removed = 0;
+        for (const { id } of checkExpired ? getTrashedCards() : []) {
+          const card = state.trashCards.find(c => c.id === id);
+          if (!stillValid()) break;
+          if (!card || card.status !== 'trashed' || needsStamp(card) || now - Number(card.trashedAt) < TRASH_MS) continue;
+          if (lastSyncedMap.trashCards[id] !== stableStringify(serializeForFirestore(card))) continue;
+          const members = getCardEntries(card);
+          if (!members.every(e => lastSyncedMap.entries[e.id] === stableStringify(serializeForFirestore(e)))) continue;
+          const purgedCard = { ...makePurgedCard(card, now), updatedAt: Math.max(now, Number(card.updatedAt || 0) + 1) };
+          try {
+            // Se confirma en la nube que la ficha sigue igual y qué elementos siguen sin cambios; todo o nada
+            const gone = await runTransaction(fbDb, async (tx) => {
+              const ref = userDocRef('trashCards', id);
+              const snap = await tx.get(ref);
+              const cloud = snap.exists() ? snap.data() : null;
+              if (!cloud || cloud.status !== 'trashed' || Number(cloud.trashedAt) !== Number(card.trashedAt) || Number(cloud.rev) !== Number(card.rev)) return null;
+              const tombs = [];
+              for (const e of members.slice(0, 400)) {
+                const eSnap = await tx.get(userDocRef('entries', e.id));
+                const ce = eSnap.exists() ? eSnap.data() : null;
+                if (!ce || ce.deleted || ce.date || ce.periodScope || Number(ce.updatedAt || 0) !== Number(e.updatedAt || 0)) continue;
+                tombs.push(makePurgedEntry({ id: e.id, purgeRev: Math.max(now, getPurgeRev(e) + 1), updatedAt: Math.max(now, Number(e.updatedAt || 0) + 1) }));
+              }
+              tx.set(ref, purgedCard);
+              tombs.forEach(t => tx.set(userDocRef('entries', t.id), t));
+              return tombs;
+            });
+            if (!gone) continue;
+            const cIdx = state.trashCards.findIndex(c => c.id === id);
+            if (cIdx !== -1 && compareCards(purgedCard, state.trashCards[cIdx]) >= 0) state.trashCards[cIdx] = purgedCard;
+            lastSyncedMap.trashCards[id] = stableStringify(purgedCard);
+            gone.forEach(t => {
+              const idx = state.entries.findIndex(x => x.id === t.id);
+              if (idx !== -1 && getPurgeRev(state.entries[idx]) <= t.purgeRev) state.entries[idx] = t;
+              lastSyncedMap.entries[t.id] = stableStringify(t);
+              rememberSynced('entries', t.id, t);
+            });
+            applyPurgedCards();
+            removed += 1 + gone.length;
+          } catch (err) {
+            console.warn('No se pudo borrar de la Papelera:', err);
+          }
+        }
         for (const { id } of checkExpired ? getTrashEntries() : []) {
           const e = state.entries.find(x => x.id === id);
           if (!stillValid()) break;
@@ -5513,6 +5833,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
         if (removed) {
           saveState();
           saveSyncBase();
+          renderSidebar();
           showToast(removed === 1 ? `Se borró 1 elemento que llevaba ${TRASH_DAYS} días en la Papelera` : `Se borraron ${removed} elementos que llevaban ${TRASH_DAYS} días en la Papelera`, 6000);
         }
         if (currentView === 'trash' && !isUserActivelyEditing()) renderMainBody();
@@ -5560,18 +5881,17 @@ Cancelar: importar lo demás sin recuperarlos.`);
                 item.image = compressed;
               }
               // En entradas, siempre posterior a la versión que se modifica, aunque el reloj del dispositivo esté mal
-              const itemTs = colName === 'entries' ? Math.max(nowTs, Number(item.updatedAt || 0) + 1) : nowTs;
+              const itemTs = colName === 'entries' || colName === 'trashCards' ? Math.max(nowTs, Number(item.updatedAt || 0) + 1) : nowTs;
               clean.updatedAt = itemTs;
               item.updatedAt = itemTs;
               ops.push({ colName, id: item.id, data: clean });
             }
           }
 
+          // Solo se elimina de la nube lo que tiene ficha de borrado para siempre
           if (colName === 'collections' || colName === 'habits') {
-            Object.keys(lastSyncedMap[colName]).forEach((syncedId) => {
-              if (!currentIds.has(syncedId)) {
-                deleteOps.push({ colName, id: syncedId });
-              }
+            getHiddenRefIds(colName === 'habits' ? 'habit' : 'collection', ['purged']).forEach((id) => {
+              if (!currentIds.has(id) && lastSyncedMap[colName][id] !== undefined) deleteOps.push({ colName, id });
             });
           }
         };
@@ -5579,6 +5899,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
         await collectArrayOps('collections');
         await collectArrayOps('entries');
         await collectArrayOps('habits');
+        await collectArrayOps('trashCards');
 
         Object.entries(state.reflections || {}).forEach(([dateKey, val]) => {
           const clean = serializeForFirestore({ id: dateKey, mind: val.mind || '', priority: val.priority || '', updatedAt: val.updatedAt || nowTs });
@@ -5686,7 +6007,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
               cloudReadParts.clear();
               clearTimeout(listenRetryTimer);
               listenRetryTimer = null;
-              lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {} };
+              lastSyncedMap = { collections: {}, entries: {}, habits: {}, reflections: {}, trashCards: {} };
               setCloudUi('ready');
             }
           });
