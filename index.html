@@ -1038,13 +1038,15 @@
       localSaveTimer = setTimeout(() => saveState(), 400);
     }
 
-    function showToast(msg) {
+    function showToast(msg, duration = 2400, onTap = null) {
       const box = document.getElementById('toastBox');
       if (!box) return;
       box.textContent = msg;
+      box.style.cursor = onTap ? 'pointer' : '';
+      box.onclick = onTap ? () => { box.classList.add('hidden'); onTap(); } : null;
       box.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), duration);
     }
 
     function isUserActivelyEditing() {
@@ -1485,7 +1487,8 @@
       if (openActionsEntryId === id) openActionsEntryId = null;
       saveState();
       renderAll();
-      showToast('Movido a la papelera');
+      const where = window.innerWidth < 1024 ? 'Está en el menú ☰, abajo.' : 'Está abajo, en la barra lateral.';
+      showToast(`Movido a la Papelera. ${where} Toca aquí para abrirla.`, 6000, () => navigate('trash'));
     }
 
     function toggleEntryActionsMenu(id) {
@@ -3681,13 +3684,22 @@
         `;
         requestAnimationFrame(() => initInteractiveGraph());
       } else if (currentView === 'trash') {
-        const deleted = state.entries.filter(e => e.deleted && !e.purged);
+        const deleted = getTrashEntries();
         body.innerHTML = `
           <div class="max-w-3xl space-y-2">
+            ${deleted.length ? `
+              <div class="flex items-center justify-between gap-3 pb-1 text-xs">
+                <span class="text-neutral-500">Lo que lleva ${TRASH_DAYS} días en la Papelera se borra para siempre.</span>
+                <button onclick="emptyTrash()" class="px-2.5 py-1 rounded-lg bg-[#222222] text-red-400 shrink-0">Vaciar papelera</button>
+              </div>
+            ` : ''}
             ${deleted.length ? deleted.map(e => `
               <div class="bg-[#161616] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
-                <span class="text-neutral-300 truncate">${escapeHtml(e.text)}</span>
-                <div class="flex items-center gap-2">
+                <div class="min-w-0">
+                  <div class="text-neutral-300 truncate">${escapeHtml(e.text)}</div>
+                  <div class="text-[11px] text-neutral-500">${trashCountdownText(e)}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
                   <button onclick="restoreDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg bg-[#222222] text-neutral-200">Restaurar</button>
                   <button onclick="purgeDeletedEntry('${e.id}')" class="px-2.5 py-1 rounded-lg text-red-400">Borrar</button>
                 </div>
@@ -4317,7 +4329,63 @@
 
     function restoreDeletedEntry(id) {
       const e = state.entries.find(x => x.id === id);
-      if (e && !e.purged) { e.deleted = false; saveState(); renderAll(); }
+      if (e && !e.purged) {
+        e.deleted = false;
+        e.trashedAt = null; // si vuelve a la Papelera, los 30 días empiezan de cero
+        saveState();
+        renderAll();
+      }
+    }
+
+    // Papelera: trashedAt es la hora del servidor de Google (nunca la del dispositivo) desde la que cuentan los días
+    const TRASH_DAYS = 30;
+    const TRASH_MS = TRASH_DAYS * 24 * 60 * 60 * 1000;
+    const TRASH_CHECK_MS = 60 * 60 * 1000;
+
+    function getTrashEntries() {
+      return state.entries.filter(e => e.deleted && !e.purged);
+    }
+
+    function trashCountdownText(e) {
+      const now = window.CloudSync?.serverNow?.();
+      if (!e.trashedAt || !now) return `Se borra a los ${TRASH_DAYS} días`;
+      const days = Math.ceil((e.trashedAt + TRASH_MS - now) / (24 * 60 * 60 * 1000));
+      if (days <= 0) return 'Se borrará pronto';
+      return `Se borra en ${Math.min(days, TRASH_DAYS)} ${days === 1 ? 'día' : 'días'}`;
+    }
+
+    // Lo que llega de un respaldo no trae su cuenta de días: conserva la de este dispositivo o empieza de cero
+    function resetImportedTrashDates(entries) {
+      (Array.isArray(entries) ? entries : []).forEach(x => {
+        if (!x || !x.trashedAt) return;
+        const loc = state.entries.find(y => y.id === x.id);
+        x.trashedAt = (x.deleted && loc && loc.deleted && !loc.purged && loc.trashedAt) || null;
+      });
+    }
+
+    function purgeEntryAt(idx) {
+      const e = state.entries[idx];
+      const rev = Math.max(Date.now(), getPurgeRev(e) + 1);
+      state.entries[idx] = makePurgedEntry({ id: e.id, purgeRev: rev, updatedAt: rev });
+    }
+
+    function emptyTrash() {
+      const ids = getTrashEntries().map(e => e.id);
+      if (!ids.length) return;
+      if (!window.CloudSync?.canEmptyTrash()) {
+        showToast('Para vaciar la Papelera necesitas internet y haber sincronizado con tu cuenta', 5000);
+        return;
+      }
+      const what = ids.length === 1 ? 'el único elemento' : `los ${ids.length} elementos`;
+      const ends = ids.length === 1 ? 'Se eliminará' : 'Se eliminarán';
+      if (!confirm(`¿Borrar PARA SIEMPRE ${what} de la Papelera?\n\n${ends} de este dispositivo, de la nube y de tus demás dispositivos. No se puede deshacer.`)) return;
+      ids.forEach(id => {
+        const idx = state.entries.findIndex(x => x.id === id && x.deleted && !x.purged);
+        if (idx !== -1) purgeEntryAt(idx);
+      });
+      saveState();
+      renderAll();
+      showToast('Papelera vaciada');
     }
 
     // Borrado definitivo: la entrada se vacía y queda como marca ("purged") para que los demás
@@ -4340,8 +4408,7 @@
       if (!confirm(`¿Borrar ${name ? '"' + name + '"' : 'este elemento'} PARA SIEMPRE?
 
 El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus demás dispositivos. No se puede deshacer.`)) return;
-      const rev = Math.max(Date.now(), getPurgeRev(e) + 1);
-      state.entries[idx] = makePurgedEntry({ id, purgeRev: rev, updatedAt: rev });
+      purgeEntryAt(idx);
       saveState();
       renderAll();
     }
@@ -4548,6 +4615,7 @@ El borrado es permanente: se eliminará de este dispositivo, de la nube y de tus
           // Un respaldo nunca borra entradas; solo puede recuperarlas si el usuario lo acepta
           if (Array.isArray(parsed.entries)) {
             parsed.entries = parsed.entries.filter(x => x && !x.purged);
+            resetImportedTrashDates(parsed.entries);
             const purgedById = new Map(state.entries.filter(x => x.purged).map(x => [x.id, x]));
             const recoverable = parsed.entries.filter(x => purgedById.has(x.id));
             const recover = recoverable.length > 0 && confirm(`Este respaldo contiene ${recoverable.length} elemento(s) que borraste para siempre.
@@ -4696,6 +4764,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
           });
           if (dlRes.ok) {
             const remoteData = await dlRes.json();
+            resetImportedTrashDates(remoteData.entries);
             state = mergeStatesById(state, remoteData);
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           }
@@ -4817,7 +4886,10 @@ Cancelar: importar lo demás sin recuperarlos.`);
       setDoc,
       deleteDoc,
       onSnapshot,
-      writeBatch
+      writeBatch,
+      serverTimestamp,
+      getDocFromServer,
+      runTransaction
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const FB_CFG_STORAGE_KEY = 'bujo_firebase_cfg_v1';
@@ -5318,6 +5390,7 @@ Cancelar: importar lo demás sin recuperarlos.`);
                 saveSyncBase();
                 setCloudUi('connected');
                 window.CloudSync.schedulePush();
+                setTimeout(() => runTrashMaintenance(true), 4000);
               }
             }
           },
@@ -5326,6 +5399,98 @@ Cancelar: importar lo demás sin recuperarlos.`);
         unsubscribers.push(unsub);
       });
     }
+
+    // ---- Papelera: autoborrado con la hora del servidor de Google ----
+    let serverOffset = null; // hora de Google menos hora del dispositivo; null si aún no se conoce
+    let trashRunning = false;
+
+    // Devuelve la hora de Google o null. Si tarda demasiado se descarta, para no usar una hora vieja.
+    async function fetchServerNow() {
+      if (!fbDb || !currentUser || !navigator.onLine) return null;
+      const started = Date.now();
+      const ask = async () => {
+        const ref = userDocRef('meta', 'clock');
+        await setDoc(ref, { t: serverTimestamp() });
+        const snap = await getDocFromServer(ref);
+        return snap.data().t.toMillis();
+      };
+      try {
+        const now = await Promise.race([ask(), new Promise((_, rej) => setTimeout(() => rej(new Error('sin respuesta')), 15000))]);
+        const took = Date.now() - started;
+        if (!Number.isFinite(now) || took < 0 || took > 20000) return null;
+        serverOffset = now - Date.now();
+        return now;
+      } catch (e) {
+        console.warn('No se pudo obtener la hora de Google:', e);
+        return null;
+      }
+    }
+
+    async function runTrashMaintenance(checkExpired) {
+      if (trashRunning || !currentUser || !isCloudRead() || !navigator.onLine) return;
+      const uid = currentUser.uid;
+      const stillValid = () => currentUser && currentUser.uid === uid && isCloudRead() && navigator.onLine;
+      const needsStamp = e => !(Number(e.trashedAt) > 0);
+      trashRunning = true;
+      try {
+        // Fuera de la Papelera no hay cuenta de días
+        let touched = false;
+        state.entries.forEach(e => {
+          if (!e.deleted && e.trashedAt) { e.trashedAt = null; touched = true; }
+        });
+        if (touched) saveState();
+
+        const trash = getTrashEntries();
+        if (!trash.length || (!checkExpired && !trash.some(needsStamp))) return;
+        const now = await fetchServerNow();
+        if (!now || !stillValid()) return;
+
+        let stamped = false;
+        getTrashEntries().forEach(e => {
+          if (needsStamp(e) || Number(e.trashedAt) > now + 60000) { e.trashedAt = now; stamped = true; }
+        });
+        if (stamped) saveState();
+
+        let removed = 0;
+        for (const { id } of checkExpired ? getTrashEntries() : []) {
+          const e = state.entries.find(x => x.id === id);
+          if (!stillValid()) break;
+          if (!e || !e.deleted || e.purged || needsStamp(e) || now - Number(e.trashedAt) < TRASH_MS) continue;
+          // Con cambios locales sin subir no se toca
+          if (lastSyncedMap.entries[id] !== stableStringify(serializeForFirestore(e))) continue;
+          const tomb = makePurgedEntry({ id, purgeRev: Math.max(now, getPurgeRev(e) + 1), updatedAt: now });
+          try {
+            // Solo se borra si en la nube sigue en la Papelera y con la misma fecha
+            const done = await runTransaction(fbDb, async (tx) => {
+              const ref = userDocRef('entries', id);
+              const snap = await tx.get(ref);
+              const cloud = snap.exists() ? snap.data() : null;
+              if (!cloud || cloud.deleted !== true || cloud.purged || Number(cloud.trashedAt) !== Number(e.trashedAt)) return false;
+              tx.set(ref, tomb);
+              return true;
+            });
+            if (!done) continue;
+            const idx = state.entries.findIndex(x => x.id === id);
+            if (idx !== -1 && getPurgeRev(state.entries[idx]) <= tomb.purgeRev) state.entries[idx] = tomb;
+            lastSyncedMap.entries[id] = stableStringify(tomb);
+            rememberSynced('entries', id, tomb);
+            removed++;
+          } catch (err) {
+            console.warn('No se pudo borrar de la Papelera:', err);
+          }
+        }
+        if (removed) {
+          saveState();
+          saveSyncBase();
+          showToast(removed === 1 ? `Se borró 1 elemento que llevaba ${TRASH_DAYS} días en la Papelera` : `Se borraron ${removed} elementos que llevaban ${TRASH_DAYS} días en la Papelera`, 6000);
+        }
+        if (currentView === 'trash' && !isUserActivelyEditing()) renderMainBody();
+      } finally {
+        trashRunning = false;
+      }
+    }
+
+    setInterval(() => runTrashMaintenance(true), TRASH_CHECK_MS);
 
     async function pushDiffToFirestore(forceAll = false, notify = false) {
       if (!fbDb || !currentUser || isApplyingRemote) return;
@@ -5363,8 +5528,10 @@ Cancelar: importar lo demás sin recuperarlos.`);
                 clean.image = compressed;
                 item.image = compressed;
               }
-              clean.updatedAt = nowTs;
-              item.updatedAt = nowTs;
+              // En entradas, siempre posterior a la versión que se modifica, aunque el reloj del dispositivo esté mal
+              const itemTs = colName === 'entries' ? Math.max(nowTs, Number(item.updatedAt || 0) + 1) : nowTs;
+              clean.updatedAt = itemTs;
+              item.updatedAt = itemTs;
               ops.push({ colName, id: item.id, data: clean });
             }
           }
@@ -5458,6 +5625,8 @@ Cancelar: importar lo demás sin recuperarlos.`);
         if (pendingPush) {
           pendingPush = false;
           setTimeout(() => pushDiffToFirestore(false, false), 300);
+        } else {
+          runTrashMaintenance(false);
         }
       }
     }
@@ -5506,6 +5675,15 @@ Cancelar: importar lo demás sin recuperarlos.`);
         pushTimer = setTimeout(() => {
           pushDiffToFirestore(false, false);
         }, 1200);
+      },
+
+      // Hora de Google estimada, o null si todavía no se conoce
+      serverNow() {
+        return serverOffset === null ? null : Date.now() + serverOffset;
+      },
+
+      canEmptyTrash() {
+        return Boolean(currentUser && isCloudRead() && navigator.onLine);
       },
 
       async forceFullPush(notify = true) {
