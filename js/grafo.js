@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).grafo = '2'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).grafo = '3'; // versión: ver index.html
 
     // =========================================================================
     // MOTOR DE GRAFO INTERACTIVO ESTILO ANYTYPE (ZOOM LOD + FÍSICA + TÁCTIL)

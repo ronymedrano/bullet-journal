@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).papelera = '2'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).papelera = '3'; // versión: ver index.html
 
     function restoreDeletedEntry(id) {
       const e = state.entries.find(x => x.id === id);
