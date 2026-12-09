@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).respaldo = '3'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).respaldo = '4'; // versión: ver index.html
 
     function openCollectionModal(colId = null) {
       editingCollectionId = colId;

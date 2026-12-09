@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).bloques = '3'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).bloques = '4'; // versión: ver index.html
 
     function togglePageTodoBlock(blockId) {
       const b = state.entries.find(x => x.id === blockId);

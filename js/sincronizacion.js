@@ -1,4 +1,4 @@
-if (!window.oxCompleta('3')) throw new Error('OX-JOURNAL: archivos de versiones distintas'); // versión: ver index.html
+if (!window.oxCompleta('4')) throw new Error('OX-JOURNAL: archivos de versiones distintas'); // versión: ver index.html
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import {
       getAuth,
