@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).compositor = '4'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).compositor = '5'; // versión: ver index.html
 
     // Compositor rápido
     function autoResizeTextarea(el) {
@@ -108,12 +108,14 @@
           return;
         }
       }
-      const atMatch = val.match(/@([^\s@]*)$/);
+      // @colección solo al empezar una palabra (no en un correo como nombre@gmail.com)
+      const atMatch = val.match(/(?:^|\s)@([^\s@]*)$/);
       if (atMatch) {
         const q = atMatch[1].toLowerCase();
         const cols = getActiveCollections().filter(c => c.name.toLowerCase().includes(q)).slice(0, 6);
         if (cols.length) {
-          menu.innerHTML = cols.map(c => `<button type="button" onclick="pickComposerCollectionMention('${c.id}', '${escapeHtml(c.name)}')" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">@${escapeHtml(c.name)}</button>`).join('');
+          menu.innerHTML = cols.map(c => `<button type="button" data-slash-cmd onclick="pickComposerCollectionMention('${c.id}', '${escapeHtml(c.name)}')" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">@${escapeHtml(c.name)}</button>`).join('');
+          highlightSlashOption(0);
           menu.classList.remove('hidden');
           return;
         }
@@ -121,7 +123,7 @@
       menu.classList.add('hidden');
     }
 
-    // Opciones del menú de comandos / si está abierto (el de @colección no cuenta)
+    // Opciones del menú abierto (comandos / o @colección): Tab/Enter eligen la resaltada y las flechas la cambian
     function getOpenSlashOptions() {
       const menu = document.getElementById('composerSlashMenu');
       return menu && !menu.classList.contains('hidden') ? [...menu.querySelectorAll('[data-slash-cmd]')] : [];
@@ -152,7 +154,7 @@
     function pickComposerCollectionMention(colId, colName) {
       composerCollectionId = colId;
       const inp = document.getElementById('quickComposerInput');
-      if (inp) inp.value = inp.value.replace(/@([^\s@]*)$/, '').trim();
+      if (inp) inp.value = inp.value.replace(/(^|\s)@[^\s@]*$/, '$1').trim();
       document.getElementById('composerSlashMenu')?.classList.add('hidden');
       showToast(`Vinculado a @${colName}`);
       inp?.focus();

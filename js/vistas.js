@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).vistas = '4'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).vistas = '5'; // versión: ver index.html
 
     // Modales de Evento y Organización
     function openEditEventModal(id) {

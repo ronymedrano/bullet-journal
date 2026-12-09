@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).pizarra = '4'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).pizarra = '5'; // versión: ver index.html
 
     // =========================================================================
     // BLOQUE EXCALIDRAW (VISTA PREVIA + ACTUALIZAR ENLACE)

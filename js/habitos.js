@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).habitos = '4'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).habitos = '5'; // versión: ver index.html
 
     function addHabit() {
       const inp = document.getElementById('newHabitInput');

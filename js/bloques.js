@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).bloques = '4'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).bloques = '5'; // versión: ver index.html
 
     function togglePageTodoBlock(blockId) {
       const b = state.entries.find(x => x.id === blockId);
@@ -101,7 +101,9 @@
           renderPageSlashMenuDOM(el);
           return;
         }
-        if (e.key === 'Enter') {
+        // Tab elige la opción resaltada igual que Enter (no con Mayús ni si no hay opciones: entonces Tab es normal)
+        const tabElige = e.key === 'Tab' && cmds.length && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing;
+        if (e.key === 'Enter' || tabElige) {
           e.preventDefault();
           const chosen = cmds[pageSlashState.selectedIdx];
           if (chosen) applyPageSlashCommand(chosen.id);
