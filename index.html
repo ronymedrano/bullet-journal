@@ -18,7 +18,7 @@
   <script src="https://apis.google.com/js/api.js" async defer></script>
   <!-- Protección: si falta un archivo o es de otra versión, avisa y no se conecta a la nube. Al publicar cambios, subir el número en los 4 archivos. -->
   <script>
-    window.OX_VERSION = '1';
+    window.OX_VERSION = '2';
     window.oxAviso = () => {
       if (document.getElementById('oxAviso')) return;
       if (!document.body) return void document.addEventListener('DOMContentLoaded', window.oxAviso);
@@ -37,12 +37,13 @@
     window.oxFalloSync = (el) => fetch(el.src).then(r => { if (!r.ok) window.oxAviso(); }).catch(() => {});
     window.oxCompleta = (v) => {
       const css = getComputedStyle(document.documentElement).getPropertyValue('--ox-version').trim();
-      const ok = v === window.OX_VERSION && window.OX_APP_VERSION === v && css === v;
+      const js = [...document.querySelectorAll('script[data-ox]:not([type=module])')].map(el => el.getAttribute('src').replace(/^js\/|\.js\?.*$/g, ''));
+      const ok = v === window.OX_VERSION && css === v && js.every(n => (window.OX_JS || {})[n] === v);
       if (!ok) window.oxAviso();
       return ok;
     };
   </script>
-  <link rel="stylesheet" href="css/estilos.css?v=1" data-ox onerror="oxAviso()">
+  <link rel="stylesheet" href="css/estilos.css?v=2" data-ox onerror="oxAviso()">
 </head>
 <body class="bg-[#111111] text-neutral-100 h-[100dvh] w-full flex overflow-hidden selection:bg-neutral-700 selection:text-white">
   <!-- Backdrop móvil para el menú lateral -->
@@ -630,11 +631,15 @@
     </div>
   </div>
 
-  <script src="js/app.js?v=1" data-ox onerror="oxAviso()"></script>
+  <script src="js/app.js?v=2" data-ox onerror="oxAviso()"></script>
+  <script src="js/grafo.js?v=2" data-ox onerror="oxAviso()"></script>
+  <script src="js/habitos.js?v=2" data-ox onerror="oxAviso()"></script>
+  <script src="js/papelera.js?v=2" data-ox onerror="oxAviso()"></script>
+  <script src="js/respaldo.js?v=2" data-ox onerror="oxAviso()"></script>
 
   <!-- ========================================================================
        MOTOR DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE AUTH + FIRESTORE)
        ======================================================================== -->
-  <script type="module" src="js/sincronizacion.js?v=1" data-ox onerror="oxFalloSync(this)"></script>
+  <script type="module" src="js/sincronizacion.js?v=2" data-ox onerror="oxFalloSync(this)"></script>
 </body>
 </html>
