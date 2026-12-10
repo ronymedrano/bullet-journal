@@ -18,7 +18,7 @@
   <script src="https://apis.google.com/js/api.js" async defer></script>
   <!-- Protección: si falta un archivo o es de otra versión, avisa y no se conecta a la nube. Al publicar cambios, subir el número en los 4 archivos. -->
   <script>
-    window.OX_VERSION = '5';
+    window.OX_VERSION = '6';
     window.oxAviso = () => {
       if (document.getElementById('oxAviso')) return;
       if (!document.body) return void document.addEventListener('DOMContentLoaded', window.oxAviso);
@@ -43,7 +43,7 @@
       return ok;
     };
   </script>
-  <link rel="stylesheet" href="css/estilos.css?v=5" data-ox onerror="oxAviso()">
+  <link rel="stylesheet" href="css/estilos.css?v=6" data-ox onerror="oxAviso()">
 </head>
 <body class="bg-[#111111] text-neutral-100 h-[100dvh] w-full flex overflow-hidden selection:bg-neutral-700 selection:text-white">
   <!-- Backdrop móvil para el menú lateral -->
@@ -631,23 +631,23 @@
     </div>
   </div>
 
-  <script src="js/utilidades.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/estado.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/colecciones.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/tareas.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/compositor.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/hojas.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/bloques.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/pizarra.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/vistas.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/grafo.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/habitos.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/papelera.js?v=5" data-ox onerror="oxAviso()"></script>
-  <script src="js/respaldo.js?v=5" data-ox onerror="oxAviso()"></script>
+  <script src="js/utilidades.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/estado.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/colecciones.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/tareas.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/compositor.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/hojas.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/bloques.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/pizarra.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/vistas.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/grafo.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/habitos.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/papelera.js?v=6" data-ox onerror="oxAviso()"></script>
+  <script src="js/respaldo.js?v=6" data-ox onerror="oxAviso()"></script>
 
   <!-- ========================================================================
        MOTOR DE SINCRONIZACIÓN EN TIEMPO REAL (FIREBASE AUTH + FIRESTORE)
        ======================================================================== -->
-  <script type="module" src="js/sincronizacion.js?v=5" data-ox onerror="oxFalloSync(this)"></script>
+  <script type="module" src="js/sincronizacion.js?v=6" data-ox onerror="oxFalloSync(this)"></script>
 </body>
 </html>

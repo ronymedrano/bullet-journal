@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).tareas = '5'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).tareas = '6'; // versión: ver index.html
 
     // Acciones sobre entradas
     function cycleEntryStatus(id) {

@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).hojas = '5'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).hojas = '6'; // versión: ver index.html
 
     function createNewPageEntry(customTitle = '', defaultDate = null, defaultColId = null) {
       const pgId = uid('ent');
@@ -214,8 +214,47 @@
       return blocks;
     }
 
+    // A13: coloca la cabecera fija de la hoja justo debajo de la franja superior (que mide distinto en PC y celular)
+    // y deja sitio arriba al desplazar, para que el renglón activo nunca quede escondido bajo la cabecera.
+    function syncPageHeadOffsets() {
+      const rootStyle = document.documentElement.style;
+      const franja = document.querySelector('#mainScrollContainer > header');
+      const fr = franja ? Math.round(franja.getBoundingClientRect().height) : 64;
+      rootStyle.setProperty('--ox-franja', fr + 'px');
+      const head = document.getElementById('pageEditorHead');
+      if (!head) return;
+      rootStyle.setProperty('--ox-cabecera', (fr + Math.round(head.getBoundingClientRect().height) + 12) + 'px');
+      const bar = head.querySelector('.ox-barra-hoja');
+      if (bar) updatePageToolbarFade(bar);
+    }
+
+    // Degradado en los bordes de la barra de formato cuando hay más botones a un lado (barra deslizable del celular)
+    function updatePageToolbarFade(bar) {
+      const wrap = bar && bar.parentElement;
+      if (!wrap) return;
+      wrap.classList.toggle('ox-mas-izq', bar.scrollLeft > 2);
+      wrap.classList.toggle('ox-mas-der', bar.scrollLeft + bar.clientWidth < bar.scrollWidth - 2);
+    }
+
+    const pageHeadObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => syncPageHeadOffsets()) : null;
+    function watchPageHead() {
+      const head = document.getElementById('pageEditorHead');
+      if (pageHeadObserver) {
+        pageHeadObserver.disconnect();
+        const franja = document.querySelector('#mainScrollContainer > header');
+        if (franja) pageHeadObserver.observe(franja);
+        if (head) {
+          pageHeadObserver.observe(head);
+          const bar = head.querySelector('.ox-barra-hoja');
+          if (bar) pageHeadObserver.observe(bar);
+        }
+      }
+      syncPageHeadOffsets();
+    }
+
     function renderPageEditorView(pg) {
       closePageSlashMenu();
+      setTimeout(watchPageHead, 0);
       const blocks = ensurePageBlocks(pg.id);
       const colId = getSelectedCollectionId(pg);
       let numCounter = 0;
@@ -227,6 +266,8 @@
 
       return `
         <div class="max-w-3xl mx-auto flex flex-col gap-3">
+          <!-- Cabecera fija de la hoja (A13): justo debajo de la franja superior; --ox-franja la mide syncPageHeadOffsets -->
+          <div id="pageEditorHead" class="ox-cabecera-hoja sticky z-10 flex flex-col gap-2 sm:gap-3 bg-[#111111] pt-1 pb-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <button type="button" onclick="navigate('scale')" class="px-3 py-1.5 rounded-xl bg-[#1a1a1a] hover:bg-neutral-800 text-neutral-300 hover:text-white transition">← Volver</button>
             <div class="flex items-center gap-2">
@@ -239,10 +280,11 @@
           </div>
 
           <input type="text" value="${escapeHtml(pg.text || '')}" oninput="updatePageField('${pg.id}', 'text', this.value)" placeholder="Título de la hoja..."
-            class="w-full bg-transparent text-2xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none pt-1">
+            class="w-full truncate bg-transparent text-xl sm:text-3xl font-bold text-white placeholder-neutral-600 focus:outline-none">
 
-          <!-- Barra de formato -->
-          <div class="sticky top-16 z-10 flex flex-wrap items-center gap-1.5 bg-[#161616] p-2 rounded-2xl border border-neutral-800/70 text-xs">
+          <!-- Barra de formato (en celular, una sola fila que se desliza; el degradado avisa de que hay más) -->
+          <div class="ox-barra-envoltura relative">
+          <div onscroll="updatePageToolbarFade(this)" class="ox-barra-hoja flex flex-wrap items-center gap-1.5 bg-[#161616] p-2 rounded-2xl border border-neutral-800/70 text-xs">
             <button type="button" onmousedown="event.preventDefault(); execFormatCmd('bold')" class="w-7 h-7 rounded-lg hover:bg-neutral-800 font-bold">B</button>
             <button type="button" onmousedown="event.preventDefault(); execFormatCmd('italic')" class="w-7 h-7 rounded-lg hover:bg-neutral-800 italic">I</button>
             <button type="button" onmousedown="event.preventDefault(); execFormatCmd('underline')" class="w-7 h-7 rounded-lg hover:bg-neutral-800 underline">U</button>
@@ -259,6 +301,8 @@
               <button type="button" onclick="openSketchModal('${pg.id}', null, activePageBlockId)" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-neutral-200">+ Pizarra</button>
               <button type="button" onclick="openExcalidrawModal('${pg.id}', null, activePageBlockId)" class="px-2.5 py-1 rounded-xl bg-[#242424] hover:bg-neutral-700 text-sky-300">+ Excalidraw</button>
             </div>
+          </div>
+          </div>
           </div>
 
           <div id="pageBlocksScrollContainer" class="space-y-2 pt-2">

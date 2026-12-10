@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).colecciones = '5'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).colecciones = '6'; // versión: ver index.html
 
     // Helpers de colecciones y entradas
     // Todas las colecciones anotadas en la entrada, aunque estén en la Papelera o ya no existan
