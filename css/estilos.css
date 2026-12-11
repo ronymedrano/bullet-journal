@@ -1,4 +1,4 @@
-:root { --ox-version: 6; } /* versión: ver index.html */
+:root { --ox-version: 7; } /* versión: ver index.html */
     * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; box-sizing: border-box; }
     html, body {
       background-color: #111111;

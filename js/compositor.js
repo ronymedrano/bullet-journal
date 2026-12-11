@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).compositor = '6'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).compositor = '7'; // versión: ver index.html
 
     // Compositor rápido
     function autoResizeTextarea(el) {

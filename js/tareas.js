@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).tareas = '6'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).tareas = '7'; // versión: ver index.html
 
     // Acciones sobre entradas
     function cycleEntryStatus(id) {
@@ -68,6 +68,127 @@
       scheduleLocalSave();
     }
 
+    // A19: @colección al editar el texto de una tarea, nota o evento ya creado (mismas reglas que en el compositor)
+    let entryMentionTargetId = null;
+    let entryMentionIdx = 0;
+
+    function getEntryTextAroundCaret(el) {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      r.setEnd(sel.anchorNode, sel.anchorOffset);
+      const before = r.toString();
+      return { before, after: el.textContent.slice(before.length) };
+    }
+
+    function getEntryMentionMenu() {
+      let menu = document.getElementById('entryMentionMenu');
+      if (!menu) {
+        menu = document.createElement('div');
+        menu.id = 'entryMentionMenu';
+        menu.className = 'hidden fixed w-64 bg-[#1f1f1f] rounded-2xl p-1.5 shadow-2xl z-50 space-y-0.5';
+        document.body.appendChild(menu);
+        // Si la pantalla se desplaza, el menú sigue debajo del texto que se está editando
+        document.addEventListener('scroll', () => {
+          const el = entryMentionTargetId && document.getElementById('entryText_' + entryMentionTargetId);
+          if (el && !menu.classList.contains('hidden')) placeEntryMentionMenu(menu, el);
+        }, true);
+      }
+      return menu;
+    }
+
+    function placeEntryMentionMenu(menu, el) {
+      const rect = el.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - menu.offsetWidth - 8));
+      const below = rect.bottom + 4;
+      const top = below + menu.offsetHeight > window.innerHeight - 8 ? Math.max(8, rect.top - menu.offsetHeight - 4) : below;
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+    }
+
+    function closeEntryMentionMenu() {
+      document.getElementById('entryMentionMenu')?.classList.add('hidden');
+      entryMentionTargetId = null;
+    }
+
+    function handleEntryMentionInput(id, el) {
+      const around = getEntryTextAroundCaret(el);
+      const atMatch = around && around.before.match(/(?:^|\s)@([^\s@]*)$/);
+      const cols = atMatch ? getActiveCollections().filter(c => c.name.toLowerCase().includes(atMatch[1].toLowerCase())).slice(0, 6) : [];
+      if (!cols.length) { closeEntryMentionMenu(); return; }
+      const menu = getEntryMentionMenu();
+      menu.innerHTML = cols.map(c => `<button type="button" data-mention-col onmousedown="event.preventDefault()" onclick="pickEntryCollectionMention('${c.id}', '${escapeHtml(c.name)}')" class="w-full text-left px-3 py-2 rounded-xl text-xs text-neutral-200 hover:bg-neutral-800 transition">@${escapeHtml(c.name)}</button>`).join('');
+      entryMentionTargetId = id;
+      highlightEntryMentionOption(0);
+      menu.classList.remove('hidden');
+      placeEntryMentionMenu(menu, el);
+    }
+
+    function getEntryMentionOptions() {
+      const menu = document.getElementById('entryMentionMenu');
+      return menu && !menu.classList.contains('hidden') ? [...menu.querySelectorAll('[data-mention-col]')] : [];
+    }
+
+    function highlightEntryMentionOption(idx) {
+      entryMentionIdx = idx;
+      document.querySelectorAll('#entryMentionMenu [data-mention-col]').forEach((b, i) => b.classList.toggle('bg-neutral-800', i === idx));
+    }
+
+    // Teclas del texto de una fila: con el menú @ abierto, Tab/Enter eligen, flechas cambian y Esc solo cierra el menú
+    function handleEntryTextKeydown(ev, id, el) {
+      const options = ev.isComposing ? [] : getEntryMentionOptions();
+      if (options.length && entryMentionTargetId === id && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+        if (ev.key === 'Tab' || ev.key === 'Enter') {
+          ev.preventDefault();
+          (options[entryMentionIdx] || options[0]).click();
+          return;
+        }
+        if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          const step = ev.key === 'ArrowDown' ? 1 : -1;
+          highlightEntryMentionOption((entryMentionIdx + step + options.length) % options.length);
+          return;
+        }
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeEntryMentionMenu();
+          return;
+        }
+      }
+      if (ev.key === 'Enter') { ev.preventDefault(); el.blur(); }
+    }
+
+    function pickEntryCollectionMention(colId, colName) {
+      const id = entryMentionTargetId;
+      const e = state.entries.find(x => x.id === id);
+      const el = document.getElementById('entryText_' + id);
+      closeEntryMentionMenu();
+      if (!e || !el) return;
+      const around = getEntryTextAroundCaret(el) || { before: el.textContent, after: '' };
+      const newBefore = around.before.replace(/(^|\s)@[^\s@]*$/, '$1');
+      const text = (newBefore + around.after).replace(/\s{2,}/g, ' ').trim();
+      const caret = Math.min(newBefore.replace(/\s{2,}/g, ' ').trim().length, text.length);
+      e.text = text;
+      e.collectionId = colId;
+      e.collectionIds = [colId];
+      saveState();
+      showToast(`Vinculado a @${colName}`);
+      renderMainBody();
+      // Sigue editando en el mismo sitio: el siguiente Enter guarda como siempre
+      const el2 = document.getElementById('entryText_' + id);
+      if (!el2) return;
+      el2.focus();
+      const node = el2.firstChild;
+      const sel = window.getSelection();
+      const r = document.createRange();
+      if (node) r.setStart(node, Math.min(caret, node.textContent.length)); else r.setStart(el2, 0);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+
     function addSubtaskToEntry(parentId) {
       const parent = state.entries.find(x => x.id === parentId);
       if (!parent) return;
@@ -134,8 +255,9 @@
                   <div class="flex flex-wrap items-baseline gap-x-2">
                     ${isEvent && e.eventTime ? `<span class="text-xs font-semibold text-indigo-300 shrink-0">${escapeHtml(e.eventTime)}</span>` : ''}
                     <div id="entryText_${e.id}" contenteditable="true"
-                      oninput="updateEntryInlineText('${e.id}', this.innerText)"
-                      onkeydown="if(event.key==='Enter'){event.preventDefault(); this.blur();}"
+                      oninput="updateEntryInlineText('${e.id}', this.innerText); handleEntryMentionInput('${e.id}', this)"
+                      onkeydown="handleEntryTextKeydown(event, '${e.id}', this)"
+                      onblur="setTimeout(() => { if (entryMentionTargetId === '${e.id}' && document.activeElement !== this) closeEntryMentionMenu(); }, 150)"
                       data-placeholder="Escribe..."
                       class="flex-1 min-w-[120px] text-sm leading-relaxed focus:outline-none break-words py-0.5 ${isDone ? 'line-through text-neutral-500' : 'text-neutral-100'}">${escapeHtml(e.text || '')}</div>
                   </div>

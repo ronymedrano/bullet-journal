@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).utilidades = '6'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).utilidades = '7'; // versión: ver index.html
     const STORAGE_KEY = 'bujo_anytype_v6';
     const NAV_STATE_KEY = 'bujo_nav_state_v1';
     const PALETTE_KEY = 'bujo_color_palettes_v1';

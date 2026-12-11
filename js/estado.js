@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).estado = '6'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).estado = '7'; // versión: ver index.html
 
     function createDefaultState() {
       return {

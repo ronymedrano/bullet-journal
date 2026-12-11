@@ -1,4 +1,4 @@
-(window.OX_JS = window.OX_JS || {}).hojas = '6'; // versión: ver index.html
+(window.OX_JS = window.OX_JS || {}).hojas = '7'; // versión: ver index.html
 
     function createNewPageEntry(customTitle = '', defaultDate = null, defaultColId = null) {
       const pgId = uid('ent');
